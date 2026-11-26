@@ -229,12 +229,24 @@ public:
     period_ = 2.f * static_cast<float>(arr) / timebase_freq_;
   }
 
-  bool active() const
+  void start_timer()
+  {
+    acknowledge_update<instance>();
+    nvic::clear_pending_irq(update_irqn_);
+    nvic::enable_irq(update_irqn_);
+    if (bk_pin_) {
+      // Leave any break latched before startup for the handler.
+      nvic::enable_irq(break_irqn_);
+    }
+    enable_counter<instance>();
+  }
+
+  bool outputs_enabled() const
   {
     return emb::mmio::test<TMR_BDT_MOEN>(reg.BDT);
   }
 
-  bool bad() const
+  bool break_input_asserted() const
   {
     if (!bk_pin_) {
       return false;
@@ -243,22 +255,22 @@ public:
         == emb::mmio::read<TMR_BDT_BRKPOL>(reg.BDT);
   }
 
-  void start()
+  [[nodiscard]] bool try_enable_outputs()
   {
-    if (bk_pin_) {
-      acknowledge_break<instance>();
-      emb::mmio::set<TMR_DIEN_BRKIEN>(reg.DIEN);
+    // Keep the ISR from acknowledging a break between the check and MOEN write.
+    nvic::irq_guard guard;
+    if (!break_input_asserted() && !break_flag<instance>()) {
+      emb::mmio::set<TMR_BDT_MOEN>(reg.BDT);
+      // Hardware can latch a pulse even while interrupts are masked.
+      if (!break_flag<instance>()) return outputs_enabled();
     }
-    emb::mmio::set<TMR_BDT_MOEN>(reg.BDT);
+    disable_outputs();
+    return false;
   }
 
-  void stop()
+  void disable_outputs()
   {
     emb::mmio::clear<TMR_BDT_MOEN>(reg.BDT);
-    if (bk_pin_) {
-      // disable break interrupts to prevent instant call of BRK ISR
-      emb::mmio::clear<TMR_DIEN_BRKIEN>(reg.DIEN);
-    }
   }
 
   count_direction timer_count_direction() const
@@ -285,19 +297,6 @@ public:
       *ccr_regs[I] =
           static_cast<std::uint32_t>(dutycycle[I].value() * reload_val);
     });
-  }
-public:
-  void enable()
-  {
-    acknowledge_update<instance>();
-    nvic::clear_pending_irq(update_irqn_);
-    nvic::enable_irq(update_irqn_);
-    if (bk_pin_) {
-      acknowledge_break<instance>();
-      nvic::clear_pending_irq(break_irqn_);
-      nvic::enable_irq(break_irqn_);
-    }
-    enable_counter<instance>();
   }
 };
 
