@@ -324,6 +324,18 @@ void acknowledge_update()
   emb::mmio::clear_w0<TMR_STS_UIFLG>(Tim::reg.STS);
 }
 
+template<advanced_timer Tim>
+void enable_break_interrupt()
+{
+  emb::mmio::set<TMR_DIEN_BRKIEN>(Tim::reg.DIEN);
+}
+
+template<advanced_timer Tim>
+void disable_break_interrupt()
+{
+  emb::mmio::clear<TMR_DIEN_BRKIEN>(Tim::reg.DIEN);
+}
+
 template<timer_instance Tim>
 bool break_flag()
 {

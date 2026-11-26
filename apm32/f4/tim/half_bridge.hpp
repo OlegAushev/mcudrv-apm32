@@ -255,6 +255,18 @@ public:
         == emb::mmio::read<TMR_BDT_BRKPOL>(reg.BDT);
   }
 
+  void enable_break_interrupt()
+  {
+    if (bk_pin_) {
+      tim::enable_break_interrupt<instance>();
+    }
+  }
+
+  void disable_break_interrupt()
+  {
+    tim::disable_break_interrupt<instance>();
+  }
+
   [[nodiscard]] bool try_enable_outputs()
   {
     // Keep the ISR from acknowledging a break between the check and MOEN write.
