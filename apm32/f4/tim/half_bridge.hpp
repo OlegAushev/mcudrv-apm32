@@ -269,11 +269,11 @@ public:
 
   [[nodiscard]] bool try_enable_outputs()
   {
-    // Keep the ISR from acknowledging a break between the check and MOEN write.
+    // Do not let the ISR acknowledge a break between the check and MOEN.
     nvic::irq_guard guard;
     if (!break_input_asserted() && !break_flag<instance>()) {
       emb::mmio::set<TMR_BDT_MOEN>(reg.BDT);
-      // Hardware can latch a pulse even while interrupts are masked.
+      // Interrupt masking does not prevent the timer from latching a pulse.
       if (!break_flag<instance>()) return outputs_enabled();
     }
     disable_outputs();

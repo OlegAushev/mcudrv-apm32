@@ -102,16 +102,12 @@ public:
   using instance = Tim;
   using counter_type = Tim::counter_type;
   static constexpr std::size_t LegCount = 2;
-  using dutycycle_type = std::array<emb::unsigned_pu_f32, LegCount>;
 private:
   static inline registers& reg = instance::reg;
 
   static constexpr nvic::irq_number const update_irqn_ = instance::update_irqn;
 
   static constexpr nvic::irq_number const break_irqn_ = instance::break_irqn;
-
-  static inline std::array<std::uint32_t volatile*, 4> const ccr_regs =
-      {&reg.CC1, &reg.CC2, &reg.CC3, &reg.CC4};
 
   emb::units::hz_f32 timebase_freq_;
   emb::units::hz_f32 min_freq_;
@@ -220,6 +216,24 @@ public:
     period_ = 1.f / freq;
   }
 
+  void start_timer()
+  {
+    acknowledge_update<instance>();
+    nvic::clear_pending_irq(update_irqn_);
+    nvic::enable_irq(update_irqn_);
+    if (bk_pin_) {
+      // Leave any break latched before startup for the handler.
+      nvic::enable_irq(break_irqn_);
+    }
+
+    overlap_ = emb::unsigned_pu_f32{0};
+    auto arr_v = reg.AUTORLD;
+    reg.CC1 = max_ccr_v(arr_v);
+    reg.CC2 = max_ccr_v(arr_v);
+
+    enable_counter<instance>();
+  }
+
   bool outputs_enabled() const
   {
     return emb::mmio::test<TMR_BDT_MOEN>(reg.BDT);
@@ -236,7 +250,9 @@ public:
 
   void enable_break_interrupt()
   {
-    if (bk_pin_) tim::enable_break_interrupt<instance>();
+    if (bk_pin_) {
+      tim::enable_break_interrupt<instance>();
+    }
   }
 
   void disable_break_interrupt()
@@ -262,55 +278,6 @@ public:
     emb::mmio::clear<TMR_BDT_MOEN>(reg.BDT);
   }
 
-  // Legacy output API: with BKIN configured, start() acknowledges a break
-  // before enabling outputs and stop() masks the break interrupt.
-  bool active() const
-  {
-    return outputs_enabled();
-  }
-
-  bool bad() const
-  {
-    return break_input_asserted();
-  }
-
-  void start()
-  {
-    if (bk_pin_) {
-      acknowledge_break<instance>();
-      emb::mmio::set<TMR_DIEN_BRKIEN>(reg.DIEN);
-    }
-    emb::mmio::set<TMR_BDT_MOEN>(reg.BDT);
-  }
-
-  void stop()
-  {
-    emb::mmio::clear<TMR_BDT_MOEN>(reg.BDT);
-    if (bk_pin_) {
-      emb::mmio::clear<TMR_DIEN_BRKIEN>(reg.DIEN);
-    }
-  }
-
-  dutycycle_type dutycycle() const
-  {
-    dutycycle_type dutycycle;
-    float const reload_val = static_cast<float>(reg.AUTORLD);
-    emb::unroll<LegCount>([&]<std::size_t I>() {
-      dutycycle[I] =
-          emb::unsigned_pu_f32{static_cast<float>(*ccr_regs[I]) / reload_val};
-    });
-    return dutycycle;
-  }
-
-  void set_dutycycle(dutycycle_type const& dutycycle)
-  {
-    float const reload_val = static_cast<float>(reg.AUTORLD);
-    emb::unroll<LegCount>([&]<std::size_t I>() {
-      *ccr_regs[I] =
-          static_cast<std::uint32_t>(dutycycle[I].value() * reload_val);
-    });
-  }
-
   void set_overlap(emb::unsigned_pu_f32 overlap)
   {
     auto arr_v = reg.AUTORLD;
@@ -323,25 +290,6 @@ public:
     reg.CC1 = mx;
     reg.CC2 = ccr2_v;
     overlap_ = overlap;
-  }
-
-  // Start counting at zero overlap without changing MOEN.
-  void start_timer()
-  {
-    acknowledge_update<instance>();
-    nvic::clear_pending_irq(update_irqn_);
-    nvic::enable_irq(update_irqn_);
-    if (bk_pin_) {
-      // Leave both the latched break and its pending IRQ for the handler.
-      nvic::enable_irq(break_irqn_);
-    }
-
-    overlap_ = emb::unsigned_pu_f32{0};
-    auto arr_v = reg.AUTORLD;
-    reg.CC1 = max_ccr_v(arr_v);
-    reg.CC2 = max_ccr_v(arr_v);
-
-    enable_counter<instance>();
   }
 private:
   static std::uint32_t min_ccr_v()
