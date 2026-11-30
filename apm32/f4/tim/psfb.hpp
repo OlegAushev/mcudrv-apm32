@@ -220,18 +220,58 @@ public:
     period_ = 1.f / freq;
   }
 
-  bool active() const
+  bool outputs_enabled() const
   {
     return emb::mmio::test<TMR_BDT_MOEN>(reg.BDT);
   }
 
-  bool bad() const
+  bool break_input_asserted() const
   {
     if (!bk_pin_) {
       return false;
     }
     return std::uint32_t(std::to_underlying(bk_pin_->read_level()))
         == emb::mmio::read<TMR_BDT_BRKPOL>(reg.BDT);
+  }
+
+  void enable_break_interrupt()
+  {
+    if (bk_pin_) tim::enable_break_interrupt<instance>();
+  }
+
+  void disable_break_interrupt()
+  {
+    tim::disable_break_interrupt<instance>();
+  }
+
+  [[nodiscard]] bool try_enable_outputs()
+  {
+    // Do not let the ISR acknowledge a break between the check and MOEN.
+    nvic::irq_guard guard;
+    if (!break_input_asserted() && !break_flag<instance>()) {
+      emb::mmio::set<TMR_BDT_MOEN>(reg.BDT);
+      // Interrupt masking does not prevent the timer from latching a pulse.
+      if (!break_flag<instance>()) return outputs_enabled();
+    }
+    disable_outputs();
+    return false;
+  }
+
+  void disable_outputs()
+  {
+    emb::mmio::clear<TMR_BDT_MOEN>(reg.BDT);
+  }
+
+  // Legacy output API: with BKIN configured, start() acknowledges a break
+  // before enabling outputs and stop() masks the break interrupt.
+  bool active() const
+  {
+    return outputs_enabled();
+  }
+
+  bool bad() const
+  {
+    return break_input_asserted();
   }
 
   void start()
@@ -285,15 +325,14 @@ public:
     overlap_ = overlap;
   }
 
-public:
-  void enable()
+  // Start counting at zero overlap without changing MOEN.
+  void start_timer()
   {
     acknowledge_update<instance>();
     nvic::clear_pending_irq(update_irqn_);
     nvic::enable_irq(update_irqn_);
     if (bk_pin_) {
-      acknowledge_break<instance>();
-      nvic::clear_pending_irq(break_irqn_);
+      // Leave both the latched break and its pending IRQ for the handler.
       nvic::enable_irq(break_irqn_);
     }
 
