@@ -2,7 +2,7 @@
 
 #include <apm32/device.hpp>
 
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 
 #include <cstdint>
 #include <utility>
@@ -46,15 +46,29 @@ struct Config {
 
 void configure(line l, mode m, trigger_edge edge);
 
+namespace detail {
+
+inline void update_lines(std::uint32_t volatile& reg, line l, bool set)
+{
+  // A zero line mask still requires reading and writing the full register.
+  constexpr emb::mmio2::field_mask<std::uint32_t> word = UINT32_MAX;
+  auto const current = emb::mmio2::read(reg, word);
+  auto const bits = std::to_underlying(l);
+  auto const updated = set ? (current | bits) : (current & ~bits);
+  emb::mmio2::write(reg, {emb::mmio2::unchecked, word, updated});
+}
+
+} // namespace detail
+
 inline void trigger_software_interrupt(line l)
 {
-  emb::mmio::runtime::set(EINT->SWINTE, std::to_underlying(l));
+  detail::update_lines(EINT->SWINTE, l, true);
 }
 
 inline void ack_interrupt(line l)
 {
   // IPEND is rc_w1: writing 1 clears the pending bit
-  emb::mmio::runtime::clear_w1(EINT->IPEND, std::to_underlying(l));
+  EINT->IPEND = std::to_underlying(l);
 }
 
 } // namespace apm32::f4::exti
