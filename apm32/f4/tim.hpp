@@ -8,7 +8,7 @@
 #include <apm32/f4/rcc.hpp>
 
 #include <emb/meta.hpp>
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 #include <emb/panic.hpp>
 #include <emb/units.hpp>
 
@@ -37,7 +37,7 @@ struct tim1 {
   static constexpr auto clock_frequency = rcc::pclk2_timer_frequency<T>;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_APB2CLKEN_TMR1EN>(RCM->APB2CLKEN);
+    emb::mmio2::read(RCM->APB2CLKEN).set(RCM_APB2CLKEN_TMR1EN).write();
   };
 
   static constexpr std::uint32_t gpio_altfunc = gpio::altfunc::tmr1;
@@ -56,7 +56,7 @@ struct tim2 {
   static constexpr auto clock_frequency = rcc::pclk1_timer_frequency<T>;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_APB1CLKEN_TMR2EN>(RCM->APB1CLKEN);
+    emb::mmio2::read(RCM->APB1CLKEN).set(RCM_APB1CLKEN_TMR2EN).write();
   };
 
   static constexpr std::uint32_t gpio_altfunc = gpio::altfunc::tmr2;
@@ -75,7 +75,7 @@ struct tim3 {
   static constexpr auto clock_frequency = rcc::pclk1_timer_frequency<T>;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_APB1CLKEN_TMR3EN>(RCM->APB1CLKEN);
+    emb::mmio2::read(RCM->APB1CLKEN).set(RCM_APB1CLKEN_TMR3EN).write();
   };
 
   static constexpr std::uint32_t gpio_altfunc = gpio::altfunc::tmr3;
@@ -94,7 +94,7 @@ struct tim4 {
   static constexpr auto clock_frequency = rcc::pclk1_timer_frequency<T>;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_APB1CLKEN_TMR4EN>(RCM->APB1CLKEN);
+    emb::mmio2::read(RCM->APB1CLKEN).set(RCM_APB1CLKEN_TMR4EN).write();
   };
 
   static constexpr std::uint32_t gpio_altfunc = gpio::altfunc::tmr4;
@@ -113,7 +113,7 @@ struct tim5 {
   static constexpr auto clock_frequency = rcc::pclk1_timer_frequency<T>;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_APB1CLKEN_TMR5EN>(RCM->APB1CLKEN);
+    emb::mmio2::read(RCM->APB1CLKEN).set(RCM_APB1CLKEN_TMR5EN).write();
   };
 
   static constexpr std::uint32_t gpio_altfunc = gpio::altfunc::tmr5;
@@ -127,7 +127,7 @@ struct tim6 {
 
   static void enable_clock()
   {
-    emb::mmio::set<RCM_APB1CLKEN_TMR6EN>(RCM->APB1CLKEN);
+    emb::mmio2::read(RCM->APB1CLKEN).set(RCM_APB1CLKEN_TMR6EN).write();
   }
 };
 
@@ -139,7 +139,7 @@ struct tim7 {
 
   static void enable_clock()
   {
-    emb::mmio::set<RCM_APB1CLKEN_TMR7EN>(RCM->APB1CLKEN);
+    emb::mmio2::read(RCM->APB1CLKEN).set(RCM_APB1CLKEN_TMR7EN).write();
   }
 };
 
@@ -157,7 +157,7 @@ struct tim8 {
   static constexpr auto clock_frequency = rcc::pclk2_timer_frequency<T>;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_APB2CLKEN_TMR8EN>(RCM->APB2CLKEN);
+    emb::mmio2::read(RCM->APB2CLKEN).set(RCM_APB2CLKEN_TMR8EN).write();
   };
 
   static constexpr std::uint32_t gpio_altfunc = gpio::altfunc::tmr8;
@@ -171,7 +171,7 @@ struct tim9 {
 
   static void enable_clock()
   {
-    emb::mmio::set<RCM_APB2CLKEN_TMR9EN>(RCM->APB2CLKEN);
+    emb::mmio2::read(RCM->APB2CLKEN).set(RCM_APB2CLKEN_TMR9EN).write();
   }
 };
 
@@ -183,7 +183,7 @@ struct tim10 {
 
   static void enable_clock()
   {
-    emb::mmio::set<RCM_APB2CLKEN_TMR10EN>(RCM->APB2CLKEN);
+    emb::mmio2::read(RCM->APB2CLKEN).set(RCM_APB2CLKEN_TMR10EN).write();
   }
 };
 
@@ -195,7 +195,7 @@ struct tim11 {
 
   static void enable_clock()
   {
-    emb::mmio::set<RCM_APB2CLKEN_TMR11EN>(RCM->APB2CLKEN);
+    emb::mmio2::read(RCM->APB2CLKEN).set(RCM_APB2CLKEN_TMR11EN).write();
   }
 };
 
@@ -207,7 +207,7 @@ struct tim12 {
 
   static void enable_clock()
   {
-    emb::mmio::set<RCM_APB1CLKEN_TMR12EN>(RCM->APB1CLKEN);
+    emb::mmio2::read(RCM->APB1CLKEN).set(RCM_APB1CLKEN_TMR12EN).write();
   }
 };
 
@@ -219,7 +219,7 @@ struct tim13 {
 
   static void enable_clock()
   {
-    emb::mmio::set<RCM_APB1CLKEN_TMR13EN>(RCM->APB1CLKEN);
+    emb::mmio2::read(RCM->APB1CLKEN).set(RCM_APB1CLKEN_TMR13EN).write();
   }
 };
 
@@ -231,7 +231,7 @@ struct tim14 {
 
   static void enable_clock()
   {
-    emb::mmio::set<RCM_APB1CLKEN_TMR14EN>(RCM->APB1CLKEN);
+    emb::mmio2::read(RCM->APB1CLKEN).set(RCM_APB1CLKEN_TMR14EN).write();
   }
 };
 
@@ -303,49 +303,49 @@ enum class trigger_output : std::uint32_t {
 template<timer_instance Tim>
 void enable_counter()
 {
-  emb::mmio::set<TMR_CTRL1_CNTEN>(Tim::reg.CTRL1);
+  emb::mmio2::read(Tim::reg.CTRL1).set(TMR_CTRL1_CNTEN).write();
 }
 
 template<timer_instance Tim>
 void disable_counter()
 {
-  emb::mmio::clear<TMR_CTRL1_CNTEN>(Tim::reg.CTRL1);
+  emb::mmio2::read(Tim::reg.CTRL1).clear(TMR_CTRL1_CNTEN).write();
 }
 
 template<timer_instance Tim>
 bool update_flag()
 {
-  return emb::mmio::test<TMR_STS_UIFLG>(Tim::reg.STS);
+  return emb::mmio2::test(Tim::reg.STS, TMR_STS_UIFLG);
 }
 
 template<timer_instance Tim>
 void acknowledge_update()
 {
-  emb::mmio::clear_w0<TMR_STS_UIFLG>(Tim::reg.STS);
+  emb::mmio2::clear_w0(Tim::reg.STS, TMR_STS_UIFLG);
 }
 
 template<advanced_timer Tim>
 void enable_break_interrupt()
 {
-  emb::mmio::set<TMR_DIEN_BRKIEN>(Tim::reg.DIEN);
+  emb::mmio2::read(Tim::reg.DIEN).set(TMR_DIEN_BRKIEN).write();
 }
 
 template<advanced_timer Tim>
 void disable_break_interrupt()
 {
-  emb::mmio::clear<TMR_DIEN_BRKIEN>(Tim::reg.DIEN);
+  emb::mmio2::read(Tim::reg.DIEN).clear(TMR_DIEN_BRKIEN).write();
 }
 
 template<timer_instance Tim>
 bool break_flag()
 {
-  return emb::mmio::test<TMR_STS_BRKIFLG>(Tim::reg.STS);
+  return emb::mmio2::test(Tim::reg.STS, TMR_STS_BRKIFLG);
 }
 
 template<timer_instance Tim>
 void acknowledge_break()
 {
-  emb::mmio::clear_w0<TMR_STS_BRKIFLG>(Tim::reg.STS);
+  emb::mmio2::clear_w0(Tim::reg.STS, TMR_STS_BRKIFLG);
 }
 
 namespace detail {
