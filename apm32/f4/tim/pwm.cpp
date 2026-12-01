@@ -2,7 +2,7 @@
 
 #include <apm32/f4/core.hpp>
 
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 
 #include <cstdint>
 
@@ -14,24 +14,23 @@ void detail::configure_bdt(registers& reg,
                            clock_division clkdiv,
                            std::optional<break_pin_config> const& bk_pin)
 {
-  std::uint32_t brk_enable = 0;
-  std::uint32_t brk_polarity = 0;
+  using emb::mmio2::unchecked;
 
-  if (bk_pin.has_value()) {
-    brk_enable = 1;
-    brk_polarity =
-        bk_pin->polarity == emb::gpio::polarity::active_low ? 0u : 1u;
-  }
+  bool const break_enabled = bk_pin.has_value();
+  bool const break_active_high =
+      break_enabled && bk_pin->polarity != emb::gpio::polarity::active_low;
+  auto const deadtime_setup = get_deadtime_setup(clk_freq, deadtime, clkdiv);
 
-  emb::mmio::modify(reg.BDT,
-                    emb::mmio::bits<TMR_BDT_RMOS>(1u),
-                    emb::mmio::bits<TMR_BDT_IMOS>(1u),
-                    emb::mmio::bits<TMR_BDT_LOCKCFG>(0u),
-                    emb::mmio::bits<TMR_BDT_DTS>(
-                        get_deadtime_setup(clk_freq, deadtime, clkdiv)),
-                    emb::mmio::bits<TMR_BDT_BRKEN>(brk_enable),
-                    emb::mmio::bits<TMR_BDT_BRKPOL>(brk_polarity),
-                    emb::mmio::bits<TMR_BDT_AOEN>(0u));
+  emb::mmio2::register_update<std::uint32_t> const update{
+      unchecked,
+      {{TMR_BDT_RMOS, 1u},
+       {TMR_BDT_IMOS, 1u},
+       {TMR_BDT_LOCKCFG, 0u},
+       {unchecked, TMR_BDT_DTS, deadtime_setup},
+       {unchecked, TMR_BDT_BRKEN, break_enabled},
+       {unchecked, TMR_BDT_BRKPOL, break_active_high},
+       {TMR_BDT_AOEN, 0u}}};
+  emb::mmio2::read(reg.BDT).modify(update).write();
 }
 
 } // namespace apm32::f4::tim::pwm

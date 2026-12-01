@@ -6,7 +6,6 @@
 #include <apm32/f4/gpio/alternate_pin.hpp>
 
 #include <emb/chrono.hpp>
-#include <emb/mmio.hpp>
 #include <emb/panic.hpp>
 #include <emb/units.hpp>
 
