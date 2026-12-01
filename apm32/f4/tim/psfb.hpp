@@ -9,7 +9,7 @@
 
 #include <emb/chrono.hpp>
 #include <emb/math.hpp>
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 #include <emb/units.hpp>
 
 #include <cassert>
@@ -58,39 +58,45 @@ void configure_psfb_channel()
   switch (Ch::idx) {
   case channel_idx::ch1:
     // force inactive level before configuration
-    emb::mmio::modify(reg.CCM1,
-                      emb::mmio::bits<TMR_CCM1_OC1PEN>(1u),
-                      emb::mmio::bits<TMR_CCM1_OC1MOD>(oc_mode_force_inactive));
-    emb::mmio::modify(reg.CCM1,
-                      emb::mmio::bits<TMR_CCM1_OC1MOD>(oc_mode_toggle));
-    emb::mmio::modify(reg.CCEN,
-                      emb::mmio::bits<TMR_CCEN_CC1EN>(1u),
-                      emb::mmio::bits<TMR_CCEN_CC1NEN>(1u),
-                      emb::mmio::bits<TMR_CCEN_CC1POL>(0u),
-                      emb::mmio::bits<TMR_CCEN_CC1NPOL>(0u));
-    emb::mmio::modify(reg.CTRL2,
-                      emb::mmio::bits<TMR_CTRL2_OC1OIS>(0u),
-                      emb::mmio::bits<TMR_CTRL2_OC1NOIS>(0u));
+    emb::mmio2::read(reg.CCM1)
+        .set(TMR_CCM1_OC1PEN)
+        .modify({TMR_CCM1_OC1MOD, oc_mode_force_inactive})
+        .write();
+    emb::mmio2::read(reg.CCM1)
+        .modify({TMR_CCM1_OC1MOD, oc_mode_toggle})
+        .write();
+    emb::mmio2::read(reg.CCEN)
+        .set(TMR_CCEN_CC1EN | TMR_CCEN_CC1NEN)
+        .clear(TMR_CCEN_CC1POL | TMR_CCEN_CC1NPOL)
+        .write();
+    emb::mmio2::read(reg.CTRL2)
+        .clear(TMR_CTRL2_OC1OIS | TMR_CTRL2_OC1NOIS)
+        .write();
     reg.CC1 = 0;
     break;
   case channel_idx::ch2:
-    emb::mmio::modify(reg.CCM1,
-                      emb::mmio::bits<TMR_CCM1_OC2PEN>(1u),
-                      emb::mmio::bits<TMR_CCM1_OC2MOD>(oc_mode_force_inactive));
-    emb::mmio::modify(reg.CCM1,
-                      emb::mmio::bits<TMR_CCM1_OC2MOD>(oc_mode_toggle));
-    emb::mmio::modify(reg.CCEN,
-                      emb::mmio::bits<TMR_CCEN_CC2EN>(1u),
-                      emb::mmio::bits<TMR_CCEN_CC2NEN>(1u),
-                      emb::mmio::bits<TMR_CCEN_CC2POL>(0u),
-                      emb::mmio::bits<TMR_CCEN_CC2NPOL>(0u));
-    emb::mmio::modify(reg.CTRL2,
-                      emb::mmio::bits<TMR_CTRL2_OC2OIS>(0u),
-                      emb::mmio::bits<TMR_CTRL2_OC2NOIS>(0u));
+    emb::mmio2::read(reg.CCM1)
+        .set(TMR_CCM1_OC2PEN)
+        .modify({TMR_CCM1_OC2MOD, oc_mode_force_inactive})
+        .write();
+    emb::mmio2::read(reg.CCM1)
+        .modify({TMR_CCM1_OC2MOD, oc_mode_toggle})
+        .write();
+    emb::mmio2::read(reg.CCEN)
+        .set(TMR_CCEN_CC2EN | TMR_CCEN_CC2NEN)
+        .clear(TMR_CCEN_CC2POL | TMR_CCEN_CC2NPOL)
+        .write();
+    emb::mmio2::read(reg.CTRL2)
+        .clear(TMR_CTRL2_OC2OIS | TMR_CTRL2_OC2NOIS)
+        .write();
     reg.CC2 = 0;
     break;
-  case channel_idx::ch3: std::unreachable(); break;
-  case channel_idx::ch4: std::unreachable(); break;
+  case channel_idx::ch3:
+    std::unreachable();
+    break;
+  case channel_idx::ch4:
+    std::unreachable();
+    break;
   }
 }
 
@@ -170,14 +176,16 @@ public:
 
     // Trigger output
     if (cfg.pwm.trgo) {
-      emb::mmio::write<TMR_CTRL2_MMSEL>(reg.CTRL2, *cfg.pwm.trgo);
+      emb::mmio2::read(reg.CTRL2)
+          .modify({emb::mmio2::unchecked, TMR_CTRL2_MMSEL, *cfg.pwm.trgo})
+          .write();
     }
 
     // Interrupt configuration
-    emb::mmio::set<TMR_DIEN_UIEN>(reg.DIEN);
+    emb::mmio2::read(reg.DIEN).set(TMR_DIEN_UIEN).write();
     set_irq_priority(update_irqn_, cfg.pwm.update_irq_priority);
     if (bk_pin_) {
-      emb::mmio::set<TMR_DIEN_BRKIEN>(reg.DIEN);
+      emb::mmio2::read(reg.DIEN).set(TMR_DIEN_BRKIEN).write();
       set_irq_priority(break_irqn_, cfg.pwm.break_irq_priority);
     }
   }
@@ -236,7 +244,7 @@ public:
 
   bool outputs_enabled() const
   {
-    return emb::mmio::test<TMR_BDT_MOEN>(reg.BDT);
+    return emb::mmio2::test(reg.BDT, TMR_BDT_MOEN);
   }
 
   bool break_input_asserted() const
@@ -245,7 +253,7 @@ public:
       return false;
     }
     return std::uint32_t(std::to_underlying(bk_pin_->read_level()))
-        == emb::mmio::read<TMR_BDT_BRKPOL>(reg.BDT);
+        == emb::mmio2::read(reg.BDT, TMR_BDT_BRKPOL);
   }
 
   void enable_break_interrupt()
@@ -265,7 +273,7 @@ public:
     // Do not let the ISR acknowledge a break between the check and MOEN.
     nvic::irq_guard guard;
     if (!break_input_asserted() && !break_flag<instance>()) {
-      emb::mmio::set<TMR_BDT_MOEN>(reg.BDT);
+      emb::mmio2::read(reg.BDT).set(TMR_BDT_MOEN).write();
       // Interrupt masking does not prevent the timer from latching a pulse.
       if (!break_flag<instance>()) return outputs_enabled();
     }
@@ -275,7 +283,7 @@ public:
 
   void disable_outputs()
   {
-    emb::mmio::clear<TMR_BDT_MOEN>(reg.BDT);
+    emb::mmio2::read(reg.BDT).clear(TMR_BDT_MOEN).write();
   }
 
   void set_overlap(emb::unsigned_pu_f32 overlap)
