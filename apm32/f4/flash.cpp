@@ -1,6 +1,7 @@
 #include <apm32/f4/flash.hpp>
 
 #include <emb/expected.hpp>
+#include <emb/mmio2.hpp>
 #include <emb/scope.hpp>
 
 namespace apm32::f4::flash {
@@ -9,7 +10,7 @@ namespace {
 
 bool locked()
 {
-  return emb::mmio::test<FLASH_CTRL_LOCK>(FLASH->CTRL);
+  return emb::mmio2::test(FLASH->CTRL, FLASH_CTRL_LOCK);
 }
 
 std::expected<void, error> unlock()
@@ -35,12 +36,12 @@ std::expected<void, error> unlock()
 
 void lock()
 {
-  emb::mmio::set<FLASH_CTRL_LOCK>(FLASH->CTRL);
+  emb::mmio2::read(FLASH->CTRL).set(FLASH_CTRL_LOCK).write();
 }
 
 bool busy()
 {
-  return emb::mmio::test<FLASH_STS_BUSY>(FLASH->STS);
+  return emb::mmio2::test(FLASH->STS, FLASH_STS_BUSY);
 }
 
 constexpr auto sts_errors = FLASH_STS_WPROTERR
@@ -51,27 +52,27 @@ constexpr auto sts_errors = FLASH_STS_WPROTERR
 
 void clear_errors()
 {
-  emb::mmio::clear_w1<sts_errors>(FLASH->STS);
+  emb::mmio2::clear_w1(FLASH->STS, sts_errors);
 }
 
 std::expected<void, error> check_errors()
 {
   std::uint32_t const sts = FLASH->STS;
 
-  if (!emb::mmio::test_any<sts_errors>(sts)) {
+  if (!emb::mmio2::test_any(sts, sts_errors)) {
     return {};
   }
 
-  if (emb::mmio::test<FLASH_STS_WPROTERR>(sts)) {
+  if (emb::mmio2::test(sts, FLASH_STS_WPROTERR)) {
     return std::unexpected(error::write_protection);
   }
-  else if (emb::mmio::test<FLASH_STS_PGALGERR>(sts)) {
+  else if (emb::mmio2::test(sts, FLASH_STS_PGALGERR)) {
     return std::unexpected(error::programming_alignment);
   }
-  else if (emb::mmio::test<FLASH_STS_PGPRLERR>(sts)) {
+  else if (emb::mmio2::test(sts, FLASH_STS_PGPRLERR)) {
     return std::unexpected(error::programming_parallelism);
   }
-  else if (emb::mmio::test<FLASH_STS_PGSEQERR>(sts)) {
+  else if (emb::mmio2::test(sts, FLASH_STS_PGSEQERR)) {
     return std::unexpected(error::programming_sequence);
   }
   else {
@@ -84,18 +85,21 @@ std::expected<void, error> check_errors()
 // The reset bits may only be set while the corresponding cache is disabled.
 void reset_caches()
 {
-  std::uint32_t const acctrl = FLASH->ACCTRL;
+  auto const acctrl = emb::mmio2::read(FLASH->ACCTRL);
 
-  emb::mmio::clear<FLASH_ACCTRL_ICACHEEN | FLASH_ACCTRL_DCACHEEN>(
-      FLASH->ACCTRL);
+  emb::mmio2::read(FLASH->ACCTRL)
+      .clear(FLASH_ACCTRL_ICACHEEN | FLASH_ACCTRL_DCACHEEN)
+      .write();
 
-  emb::mmio::set<FLASH_ACCTRL_ICACHERST | FLASH_ACCTRL_DCACHERST>(
-      FLASH->ACCTRL);
+  emb::mmio2::read(FLASH->ACCTRL)
+      .set(FLASH_ACCTRL_ICACHERST | FLASH_ACCTRL_DCACHERST)
+      .write();
 
-  emb::mmio::clear<FLASH_ACCTRL_ICACHERST | FLASH_ACCTRL_DCACHERST>(
-      FLASH->ACCTRL);
+  emb::mmio2::read(FLASH->ACCTRL)
+      .clear(FLASH_ACCTRL_ICACHERST | FLASH_ACCTRL_DCACHERST)
+      .write();
 
-  FLASH->ACCTRL = acctrl;
+  acctrl.write();
 }
 
 } // namespace
@@ -108,14 +112,17 @@ std::expected<void, error> erase_sector(sector s)
   while (busy()) {}
   clear_errors();
 
-  emb::mmio::modify(FLASH->CTRL,
-                    emb::mmio::bits<FLASH_CTRL_PGSIZE>(program_size::_8),
-                    emb::mmio::bits<FLASH_CTRL_SERS>(1u),
-                    emb::mmio::bits<FLASH_CTRL_SNUM>(s));
-  emb::mmio::set<FLASH_CTRL_START>(FLASH->CTRL);
+  static_assert(emb::mmio2::field_update<std::uint32_t>::valid(FLASH_CTRL_SNUM,
+                                                               sector::_11));
+  emb::mmio2::read(FLASH->CTRL)
+      .modify({FLASH_CTRL_PGSIZE, program_size::_8})
+      .set(FLASH_CTRL_SERS)
+      .modify({emb::mmio2::unchecked, FLASH_CTRL_SNUM, s})
+      .write();
+  emb::mmio2::read(FLASH->CTRL).set(FLASH_CTRL_START).write();
 
   while (busy()) {}
-  emb::mmio::clear<FLASH_CTRL_SERS>(FLASH->CTRL);
+  emb::mmio2::read(FLASH->CTRL).clear(FLASH_CTRL_SERS).write();
 
   reset_caches();
 
@@ -131,10 +138,12 @@ std::expected<void, error> write(std::uintptr_t addr,
   while (busy()) {}
   clear_errors();
 
-  emb::mmio::write<FLASH_CTRL_PGSIZE>(FLASH->CTRL, program_size::_8);
-  emb::mmio::set<FLASH_CTRL_PG>(FLASH->CTRL);
-  auto unprogram =
-      emb::scope_exit([] { emb::mmio::clear<FLASH_CTRL_PG>(FLASH->CTRL); });
+  emb::mmio2::read(FLASH->CTRL)
+      .modify({FLASH_CTRL_PGSIZE, program_size::_8})
+      .write();
+  emb::mmio2::read(FLASH->CTRL).set(FLASH_CTRL_PG).write();
+  auto unprogram = emb::scope_exit(
+      [] { emb::mmio2::read(FLASH->CTRL).clear(FLASH_CTRL_PG).write(); });
 
   auto* dst = reinterpret_cast<std::byte volatile*>(addr);
   for (std::byte b : data) {

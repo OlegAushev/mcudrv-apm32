@@ -2,7 +2,7 @@
 
 #include <apm32/device.hpp>
 
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -109,9 +109,9 @@ constexpr std::uint32_t wait_states(std::uint64_t hclk_hz)
 
 inline void enable_acceleration()
 {
-  emb::mmio::set<
-      FLASH_ACCTRL_PREFEN | FLASH_ACCTRL_ICACHEEN | FLASH_ACCTRL_DCACHEEN>(
-      FLASH->ACCTRL);
+  emb::mmio2::read(FLASH->ACCTRL)
+      .set(FLASH_ACCTRL_PREFEN | FLASH_ACCTRL_ICACHEEN | FLASH_ACCTRL_DCACHEEN)
+      .write();
 }
 
 constexpr bool erased(std::span<std::byte const> data)
