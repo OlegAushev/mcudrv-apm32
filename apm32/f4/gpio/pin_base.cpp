@@ -2,7 +2,7 @@
 
 #include <apm32/f4/core.hpp>
 
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 #include <emb/panic.hpp>
 
 #include <bit>
@@ -11,6 +11,21 @@
 #include <utility>
 
 namespace apm32::f4::gpio {
+
+namespace {
+
+void write_pin_field(std::uint32_t volatile& reg,
+                     std::uint32_t low_mask,
+                     std::uint32_t pos,
+                     std::uint32_t value)
+{
+  using emb::mmio2::unchecked;
+  emb::mmio2::field_mask<std::uint32_t> const mask{unchecked, low_mask << pos};
+  // Pin configuration values (including raw AF numbers) use only the low bits.
+  emb::mmio2::read(reg).modify({unchecked, mask, value & low_mask}).write();
+}
+
+} // namespace
 
 detail::pin_base::pin_base(port p,
                            std::uint16_t pin_mask,
@@ -26,7 +41,9 @@ detail::pin_base::pin_base(port p,
   used_pins_[port_idx] |= std::uint16_t(pin_);
 
   if (!is_clock_enabled_[port_idx]) {
-    emb::mmio::runtime::set(RCM->AHB1CLKEN, port_clock_bits_[port_idx]);
+    emb::mmio2::read(RCM->AHB1CLKEN)
+        .set({emb::mmio2::unchecked, port_clock_bits_[port_idx]})
+        .write();
     is_clock_enabled_[port_idx] = true;
   }
 
@@ -37,22 +54,20 @@ detail::pin_base::pin_base(port p,
   if (mode_val == mode::alternate && altfunc.has_value()) {
     std::uint32_t const alf_idx = pin_no / 8u;
     std::uint32_t const alf_pos = (pin_no % 8u) * 4u;
-    emb::mmio::runtime::write(regs_->ALF[alf_idx],
-                              0xFu << alf_pos,
-                              altfunc.value());
+    write_pin_field(regs_->ALF[alf_idx], 0xFu, alf_pos, *altfunc);
   }
 
   // MODE register (2 bits per pin)
-  emb::mmio::runtime::write(regs_->MODE, 0x3u << pin2, mode_val);
+  write_pin_field(regs_->MODE, 0x3u, pin2, mode_val);
 
   // OMODE register (1 bit per pin)
-  emb::mmio::runtime::write(regs_->OMODE, 0x1u << pin_no, otype_val);
+  write_pin_field(regs_->OMODE, 0x1u, pin_no, otype_val);
 
   // OSSEL register (2 bits per pin)
-  emb::mmio::runtime::write(regs_->OSSEL, 0x3u << pin2, speed_val);
+  write_pin_field(regs_->OSSEL, 0x3u, pin2, speed_val);
 
   // PUPD register (2 bits per pin)
-  emb::mmio::runtime::write(regs_->PUPD, 0x3u << pin2, pupd_val);
+  write_pin_field(regs_->PUPD, 0x3u, pin2, pupd_val);
 }
 
 detail::pin_base::~pin_base()
