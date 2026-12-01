@@ -3,7 +3,7 @@
 #include <apm32/f4/tim.hpp>
 
 #include <emb/meta.hpp>
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -61,16 +61,16 @@ template<timer_instance Tim, timer_channel Ch>
 bool capture_compare_flag()
 {
   if constexpr (std::same_as<Ch, channel1>) {
-    return emb::mmio::test<TMR_STS_CC1IFLG>(Tim::reg.STS);
+    return emb::mmio2::test(Tim::reg.STS, TMR_STS_CC1IFLG);
   }
   else if constexpr (std::same_as<Ch, channel2>) {
-    return emb::mmio::test<TMR_STS_CC2IFLG>(Tim::reg.STS);
+    return emb::mmio2::test(Tim::reg.STS, TMR_STS_CC2IFLG);
   }
   else if constexpr (std::same_as<Ch, channel3>) {
-    return emb::mmio::test<TMR_STS_CC3IFLG>(Tim::reg.STS);
+    return emb::mmio2::test(Tim::reg.STS, TMR_STS_CC3IFLG);
   }
   else if constexpr (std::same_as<Ch, channel4>) {
-    return emb::mmio::test<TMR_STS_CC4IFLG>(Tim::reg.STS);
+    return emb::mmio2::test(Tim::reg.STS, TMR_STS_CC4IFLG);
   }
   else {
     std::unreachable();
@@ -81,16 +81,16 @@ template<timer_instance Tim, timer_channel Ch>
 void acknowledge_capture_compare()
 {
   if constexpr (std::same_as<Ch, channel1>) {
-    emb::mmio::clear_w0<TMR_STS_CC1IFLG>(Tim::reg.STS);
+    emb::mmio2::clear_w0(Tim::reg.STS, TMR_STS_CC1IFLG);
   }
   else if constexpr (std::same_as<Ch, channel2>) {
-    emb::mmio::clear_w0<TMR_STS_CC2IFLG>(Tim::reg.STS);
+    emb::mmio2::clear_w0(Tim::reg.STS, TMR_STS_CC2IFLG);
   }
   else if constexpr (std::same_as<Ch, channel3>) {
-    emb::mmio::clear_w0<TMR_STS_CC3IFLG>(Tim::reg.STS);
+    emb::mmio2::clear_w0(Tim::reg.STS, TMR_STS_CC3IFLG);
   }
   else if constexpr (std::same_as<Ch, channel4>) {
-    emb::mmio::clear_w0<TMR_STS_CC4IFLG>(Tim::reg.STS);
+    emb::mmio2::clear_w0(Tim::reg.STS, TMR_STS_CC4IFLG);
   }
   else {
     std::unreachable();
