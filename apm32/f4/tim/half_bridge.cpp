@@ -2,7 +2,7 @@
 
 #include <apm32/f4/core.hpp>
 
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 #include <emb/panic.hpp>
 
 #include <cstdint>
@@ -22,16 +22,16 @@ void detail::configure_half_bridge_timebase(registers& reg,
       static_cast<std::uint32_t>((timebase_freq / conf.frequency) / 2);
   if (period > UINT16_MAX) emb::panic();
 
-  emb::mmio::modify(
-      reg.CTRL1,
-      emb::mmio::bits<TMR_CTRL1_CNTDIR>(0),
-      emb::mmio::bits<TMR_CTRL1_CAMSEL>(0b11u), // center-aligned mode 3
-      emb::mmio::bits<TMR_CTRL1_CLKDIV>(conf.clkdiv));
+  emb::mmio2::read(reg.CTRL1)
+      .clear(TMR_CTRL1_CNTDIR)
+      .modify({TMR_CTRL1_CAMSEL, 0b11u}) // center-aligned mode 3
+      .modify({emb::mmio2::unchecked, TMR_CTRL1_CLKDIV, conf.clkdiv})
+      .write();
   reg.AUTORLD = period;
   reg.PSC = conf.prescaler.value();
   reg.REPCNT = 0;
-  emb::mmio::set<TMR_CEG_UEG>(reg.CEG);
-  emb::mmio::set<TMR_CTRL1_ARPEN>(reg.CTRL1);
+  reg.CEG = TMR_CEG_UEG;
+  emb::mmio2::read(reg.CTRL1).set(TMR_CTRL1_ARPEN).write();
 }
 
 } // namespace apm32::f4::tim::pwm
