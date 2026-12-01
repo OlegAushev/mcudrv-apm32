@@ -2,7 +2,7 @@
 
 #include <apm32/f4/core.hpp>
 
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 #include <emb/panic.hpp>
 
 #include <cstdint>
@@ -23,16 +23,15 @@ void detail::configure_timebase(registers& reg,
       std::uint32_t(timebase_freq / conf.frequency) - 1;
   if (period > counter_max) emb::panic();
 
-  emb::mmio::modify(reg.CTRL1,
-                    emb::mmio::bits<TMR_CTRL1_CNTDIR>(0), // up counting
-                    emb::mmio::bits<TMR_CTRL1_CAMSEL>(0), // edge-aligned
-                    emb::mmio::bits<TMR_CTRL1_CLKDIV>(0)  // div1
-  );
+  // Up counting, edge-aligned, clock division by 1.
+  emb::mmio2::read(reg.CTRL1)
+      .clear(TMR_CTRL1_CNTDIR | TMR_CTRL1_CAMSEL | TMR_CTRL1_CLKDIV)
+      .write();
   reg.AUTORLD = period;
   reg.PSC = conf.prescaler.value();
   reg.REPCNT = 0;
-  emb::mmio::set<TMR_CEG_UEG>(reg.CEG);
-  emb::mmio::set<TMR_CTRL1_ARPEN>(reg.CTRL1);
+  reg.CEG = TMR_CEG_UEG;
+  emb::mmio2::read(reg.CTRL1).set(TMR_CTRL1_ARPEN).write();
 }
 
 } // namespace apm32::f4::tim
