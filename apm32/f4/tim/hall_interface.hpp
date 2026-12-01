@@ -6,7 +6,7 @@
 #include <apm32/f4/gpio/alternate_pin.hpp>
 #include <apm32/f4/nvic.hpp>
 
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 #include <emb/panic.hpp>
 
 #include <cstdint>
@@ -111,7 +111,7 @@ public:
     detail::configure_channel(reg, cfg.filter);
 
     // Interrupt configuration
-    emb::mmio::set<TMR_DIEN_CC1IEN | TMR_DIEN_UIEN>(reg.DIEN);
+    emb::mmio2::read(reg.DIEN).set(TMR_DIEN_CC1IEN | TMR_DIEN_UIEN).write();
     set_irq_priority(irqn_, cfg.irq_priority);
   }
 
