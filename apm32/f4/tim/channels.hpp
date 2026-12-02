@@ -3,7 +3,7 @@
 #include <apm32/f4/tim.hpp>
 
 #include <emb/meta.hpp>
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -133,13 +133,13 @@ enum class capture_filter : std::uint32_t {
 template<timer_instance Tim, timer_channel Ch>
 bool capture_compare_flag()
 {
-  return emb::mmio2::test(Tim::reg.STS, Ch::capture_compare_flag);
+  return emb::mmio::test(Tim::reg.STS, Ch::capture_compare_flag);
 }
 
 template<timer_instance Tim, timer_channel Ch>
 void acknowledge_capture_compare()
 {
-  emb::mmio2::clear_w0(Tim::reg.STS, Ch::capture_compare_flag);
+  emb::mmio::clear_w0(Tim::reg.STS, Ch::capture_compare_flag);
 }
 
 } // namespace apm32::f4::tim
