@@ -1,7 +1,7 @@
 #if 0
 #include <apm32/f4/dac.hpp>
 
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 
 #include <cstdint>
 
@@ -36,13 +36,13 @@ std::unique_ptr<gpio::analog_pin> peripheral::configure_channel(
   }
 
   // clear the 14 control bits for this channel and set new values
-  using emb::mmio2::unchecked;
-  emb::mmio2::field_mask<std::uint32_t> const ch_mask{
+  using emb::mmio::unchecked;
+  emb::mmio::field_mask<std::uint32_t> const ch_mask{
       unchecked, 0x3FFFu << offset};
-  emb::mmio2::read(regs_->CTRL).modify({unchecked, ch_mask, ctrl_val}).write();
+  emb::mmio::read(regs_->CTRL).modify({unchecked, ch_mask, ctrl_val}).write();
 
   // enable channel (ENCHx)
-  emb::mmio2::read(regs_->CTRL).set({unchecked, 1u << offset}).write();
+  emb::mmio::read(regs_->CTRL).set({unchecked, 1u << offset}).write();
 
   return pin;
 }
@@ -53,8 +53,8 @@ void peripheral::enable_clock(peripheral_id id) {
     return;
   }
 
-  emb::mmio2::read(RCM->APB1CLKEN)
-      .set({emb::mmio2::unchecked, detail::clock_bits[dac_idx]})
+  emb::mmio::read(RCM->APB1CLKEN)
+      .set({emb::mmio::unchecked, detail::clock_bits[dac_idx]})
       .write();
   is_clock_enabled_[dac_idx] = true;
 }
