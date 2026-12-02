@@ -2,7 +2,7 @@
 #include <apm32/f4/adc/sequence.hpp>
 #include <apm32/f4/chrono.hpp>
 
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 
 #include <bit>
 #include <cstdint>
@@ -12,22 +12,22 @@ namespace apm32::f4::adc::detail {
 
 namespace {
 
-emb::mmio2::register_update<std::uint32_t>
-truncated_field(emb::mmio2::field_mask<std::uint32_t> mask, std::uint32_t value)
+emb::mmio::register_update<std::uint32_t>
+truncated_field(emb::mmio::field_mask<std::uint32_t> mask, std::uint32_t value)
 {
   auto const low_mask = mask.value() >> std::countr_zero(mask.value());
-  return {emb::mmio2::unchecked, mask, value & low_mask};
+  return {emb::mmio::unchecked, mask, value & low_mask};
 }
 
 } // namespace
 
 void init_sequence(registers& reg, sequence_config const& conf)
 {
-  using emb::mmio2::unchecked;
+  using emb::mmio::unchecked;
 
   detail::init_common();
 
-  emb::mmio2::read(reg.CTRL1)
+  emb::mmio::read(reg.CTRL1)
       .clear(ADC_CTRL1_RESSEL | ADC_CTRL1_INJDISCEN) // 12-bit resolution
       .set(ADC_CTRL1_SCANEN)
       .modify({unchecked, ADC_CTRL1_INJGACEN, conf.auto_injected_conversion})
@@ -44,7 +44,7 @@ void init_sequence(registers& reg, sequence_config const& conf)
   }
 
   // Select the events now; enable() arms the triggers.
-  emb::mmio2::read(reg.CTRL2)
+  emb::mmio::read(reg.CTRL2)
       .clear(ADC_CTRL2_REGEXTTRGEN | ADC_CTRL2_INJEXTTRGEN)
       .clear(ADC_CTRL2_DALIGNCFG | ADC_CTRL2_CONTCEN) // right aligned, single
       .modify(truncated_field(ADC_CTRL2_REGEXTTRGSEL, reg_ext_trgsel))
@@ -55,17 +55,17 @@ void init_sequence(registers& reg, sequence_config const& conf)
 
   // Sequence lengths encode count - 1; an empty sequence also writes zero.
   auto const regular_length = conf.regular_count ? conf.regular_count - 1u : 0u;
-  emb::mmio2::read(reg.REGSEQ1)
+  emb::mmio::read(reg.REGSEQ1)
       .modify(truncated_field(ADC_REGSEQ1_REGSEQLEN, regular_length))
       .write();
   auto const injected_length =
       conf.injected_count ? conf.injected_count - 1u : 0u;
-  emb::mmio2::read(reg.INJSEQ)
+  emb::mmio::read(reg.INJSEQ)
       .modify(truncated_field(ADC_INJSEQ_INJSEQLEN, injected_length))
       .write();
 
   // Enable ADC
-  emb::mmio2::read(reg.CTRL2).set(ADC_CTRL2_ADCEN).write();
+  emb::mmio::read(reg.CTRL2).set(ADC_CTRL2_ADCEN).write();
   chrono::high_resolution_clock::delay(powerup_time);
 
   // Clear status flags
@@ -73,11 +73,11 @@ void init_sequence(registers& reg, sequence_config const& conf)
 
   // Interrupts configuration
   if (conf.injected_count > 0) {
-    emb::mmio2::read(reg.CTRL1).set(ADC_CTRL1_INJEOCIEN).write();
+    emb::mmio::read(reg.CTRL1).set(ADC_CTRL1_INJEOCIEN).write();
   }
 
   if (conf.regular_count > 0 && conf.eoc_on_each_conversion) {
-    emb::mmio2::read(reg.CTRL1).set(ADC_CTRL1_EOCIEN).write();
+    emb::mmio::read(reg.CTRL1).set(ADC_CTRL1_EOCIEN).write();
   }
 }
 
