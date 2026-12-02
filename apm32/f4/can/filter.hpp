@@ -3,7 +3,7 @@
 #include <apm32/f4/can.hpp>
 
 #include <emb/can/frame.hpp>
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -43,12 +43,12 @@ struct filter_16_list {
 struct filter_init_session {
   filter_init_session()
   {
-    emb::mmio2::read(can1::reg.FCTRL).set(CAN_FCTRL_FINITEN).write();
+    emb::mmio::read(can1::reg.FCTRL).set(CAN_FCTRL_FINITEN).write();
   }
 
   ~filter_init_session()
   {
-    emb::mmio2::read(can1::reg.FCTRL).clear(CAN_FCTRL_FINITEN).write();
+    emb::mmio::read(can1::reg.FCTRL).clear(CAN_FCTRL_FINITEN).write();
   }
 };
 
@@ -61,21 +61,21 @@ inline void setup_filter_bank(filter_scale scale,
 {
   registers& reg = can1::reg;
 
-  emb::mmio2::mask<std::uint32_t> const filter_bit{emb::mmio2::unchecked,
+  emb::mmio::mask<std::uint32_t> const filter_bit{emb::mmio::unchecked,
                                                    1u << filter_idx};
 
   filter_init_session fg;
 
   // deactivate filter
-  emb::mmio2::read(reg.FACT).clear(filter_bit).write();
+  emb::mmio::read(reg.FACT).clear(filter_bit).write();
 
-  emb::mmio2::read(reg.FSCFG)
+  emb::mmio::read(reg.FSCFG)
       .set_or_clear(filter_bit, scale == filter_scale::_32bit)
       .write();
-  emb::mmio2::read(reg.FMCFG)
+  emb::mmio::read(reg.FMCFG)
       .set_or_clear(filter_bit, mode == filter_mode::list)
       .write();
-  emb::mmio2::read(reg.FFASS)
+  emb::mmio::read(reg.FFASS)
       .set_or_clear(filter_bit, fifo == rx_fifo::_1)
       .write();
 
@@ -83,7 +83,7 @@ inline void setup_filter_bank(filter_scale scale,
   reg.sFilterRegister[filter_idx].FBANK2 = bank2;
 
   // activate filter
-  emb::mmio2::read(reg.FACT).set(filter_bit).write();
+  emb::mmio::read(reg.FACT).set(filter_bit).write();
 }
 
 namespace detail {
