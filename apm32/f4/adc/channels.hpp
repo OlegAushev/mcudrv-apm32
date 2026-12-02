@@ -4,7 +4,7 @@
 
 #include <apm32/f4/gpio.hpp>
 
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 
 #include <array>
 #include <cstddef>
@@ -115,10 +115,10 @@ inline void write_channel_field(std::uint32_t volatile& reg,
                                 std::uint32_t pos,
                                 std::uint32_t value)
 {
-  using emb::mmio2::unchecked;
-  emb::mmio2::field_mask<std::uint32_t> const mask{unchecked, low_mask << pos};
+  using emb::mmio::unchecked;
+  emb::mmio::field_mask<std::uint32_t> const mask{unchecked, low_mask << pos};
   auto const truncated = value & (mask.value() >> pos);
-  emb::mmio2::read(reg).modify({unchecked, mask, truncated}).write();
+  emb::mmio::read(reg).modify({unchecked, mask, truncated}).write();
 }
 
 // sample time: 3 bits per channel
@@ -181,7 +181,7 @@ inline void set_injected_offset(registers& reg,
 
 inline void enable_temp_sensor_vrefint()
 {
-  emb::mmio2::read(ADC123_COMMON->CCTRL).set(ADC_CCTRL_TSVREFEN).write();
+  emb::mmio::read(ADC123_COMMON->CCTRL).set(ADC_CCTRL_TSVREFEN).write();
 }
 
 } // namespace detail
