@@ -10,17 +10,6 @@
 
 namespace apm32::f4::adc::detail {
 
-namespace {
-
-emb::mmio::register_update<std::uint32_t>
-truncated_field(emb::mmio::field_mask<std::uint32_t> mask, std::uint32_t value)
-{
-  auto const low_mask = mask.value() >> std::countr_zero(mask.value());
-  return {emb::mmio::unchecked, mask, value & low_mask};
-}
-
-} // namespace
-
 void init_sequence(registers& reg, sequence_config const& conf)
 {
   using emb::mmio::unchecked;
@@ -33,22 +22,20 @@ void init_sequence(registers& reg, sequence_config const& conf)
       .modify({unchecked, ADC_CTRL1_INJGACEN, conf.auto_injected_conversion})
       .write();
 
-  std::uint32_t reg_ext_trgsel = 0;
-  if (conf.regular_trigger.has_value()) {
-    reg_ext_trgsel = std::to_underlying(conf.regular_trigger->event);
-  }
+  auto const reg_ext_trgsel = conf.regular_trigger.has_value()
+                                ? conf.regular_trigger->event
+                                : reg_trigger_event{0};
 
-  std::uint32_t inj_ext_trgsel = 0;
-  if (conf.injected_trigger.has_value()) {
-    inj_ext_trgsel = std::to_underlying(conf.injected_trigger->event);
-  }
+  auto const inj_ext_trgsel = conf.injected_trigger.has_value()
+                                ? conf.injected_trigger->event
+                                : inj_trigger_event{0};
 
   // Select the events now; enable() arms the triggers.
   emb::mmio::read(reg.CTRL2)
       .clear(ADC_CTRL2_REGEXTTRGEN | ADC_CTRL2_INJEXTTRGEN)
       .clear(ADC_CTRL2_DALIGNCFG | ADC_CTRL2_CONTCEN) // right aligned, single
-      .modify(truncated_field(ADC_CTRL2_REGEXTTRGSEL, reg_ext_trgsel))
-      .modify(truncated_field(ADC_CTRL2_INJGEXTTRGSEL, inj_ext_trgsel))
+      .modify({unchecked, ADC_CTRL2_REGEXTTRGSEL, reg_ext_trgsel})
+      .modify({unchecked, ADC_CTRL2_INJGEXTTRGSEL, inj_ext_trgsel})
       .modify({unchecked, ADC_CTRL2_EOCSEL, conf.eoc_on_each_conversion})
       .set_or_clear(ADC_CTRL2_DMAEN | ADC_CTRL2_DMADISSEL, conf.dma_enabled)
       .write();
@@ -56,12 +43,12 @@ void init_sequence(registers& reg, sequence_config const& conf)
   // Sequence lengths encode count - 1; an empty sequence also writes zero.
   auto const regular_length = conf.regular_count ? conf.regular_count - 1u : 0u;
   emb::mmio::read(reg.REGSEQ1)
-      .modify(truncated_field(ADC_REGSEQ1_REGSEQLEN, regular_length))
+      .modify({unchecked, ADC_REGSEQ1_REGSEQLEN, regular_length})
       .write();
   auto const injected_length =
       conf.injected_count ? conf.injected_count - 1u : 0u;
   emb::mmio::read(reg.INJSEQ)
-      .modify(truncated_field(ADC_INJSEQ_INJSEQLEN, injected_length))
+      .modify({unchecked, ADC_INJSEQ_INJSEQLEN, injected_length})
       .write();
 
   // Enable ADC

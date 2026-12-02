@@ -30,6 +30,10 @@ void init_sequence(registers& reg, sequence_config const& conf);
 template<bool Injected, adc_channel... Channels>
 consteval bool ranks_cover_exactly(unsigned count)
 {
+  if (count > (Injected ? 4u : 16u)) {
+    return false;
+  }
+
   std::array<unsigned, 17> tally{}; // tally[rank], rank in 1..16
   (
       [&] {

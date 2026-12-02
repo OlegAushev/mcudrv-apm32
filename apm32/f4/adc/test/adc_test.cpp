@@ -94,6 +94,17 @@ struct stream_traits_3 {
 
 static_assert(some_streaming_adc_traits<stream_traits_3>);
 
+using all_regular_ranks =
+    regular_rank_sequence<1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16>;
+using full_regular = channel<adc123_in0, sampletime::cycles_3, all_regular_ranks>;
+using full_injected =
+    channel<adc123_in0, sampletime::cycles_3, injected_rank_sequence<1, 2, 3, 4>>;
+
+static_assert(detail::ranks_cover_exactly<false, full_regular>(16));
+static_assert(!detail::ranks_cover_exactly<false, full_regular>(17));
+static_assert(detail::ranks_cover_exactly<true, full_injected>(4));
+static_assert(!detail::ranks_cover_exactly<true, full_injected>(5));
+
 // adc_1: injected ranks cover {1, 2}, regular ranks cover {1, 2, 3, 4}
 using adc1_inj1 =
     channel<adc123_in0, sampletime::cycles_3, injected_rank_sequence<1>>;
