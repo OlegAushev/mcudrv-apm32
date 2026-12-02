@@ -2,7 +2,7 @@
 
 #include <apm32/device.hpp>
 
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 
 #include <cstdint>
 #include <utility>
@@ -51,11 +51,11 @@ namespace detail {
 inline void update_lines(std::uint32_t volatile& reg, line l, bool set)
 {
   // A zero line mask still requires reading and writing the full register.
-  constexpr emb::mmio2::field_mask<std::uint32_t> word = UINT32_MAX;
-  auto const current = emb::mmio2::read(reg, word);
+  constexpr emb::mmio::field_mask<std::uint32_t> word = UINT32_MAX;
+  auto const current = emb::mmio::read(reg, word);
   auto const bits = std::to_underlying(l);
   auto const updated = set ? (current | bits) : (current & ~bits);
-  emb::mmio2::write(reg, {emb::mmio2::unchecked, word, updated});
+  emb::mmio::write(reg, {emb::mmio::unchecked, word, updated});
 }
 
 } // namespace detail

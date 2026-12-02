@@ -1,6 +1,6 @@
 #include <apm32/f4/exti.hpp>
 
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 
 namespace apm32::f4::exti {
 
@@ -8,7 +8,7 @@ namespace {
 
 void enable_clock()
 {
-  emb::mmio2::read(RCM->APB2CLKEN).set(RCM_APB2CLKEN_SYSCFGEN).write();
+  emb::mmio::read(RCM->APB2CLKEN).set(RCM_APB2CLKEN_SYSCFGEN).write();
 }
 
 bool clock_enabled = false;
