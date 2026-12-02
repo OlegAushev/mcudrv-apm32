@@ -2,7 +2,7 @@
 
 #include <apm32/f4/core.hpp>
 
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 #include <emb/panic.hpp>
 
 #include <cstdint>
@@ -21,15 +21,15 @@ void detail::configure_psfb_timebase(registers& reg,
       std::uint32_t(timebase_freq / (2 * conf.frequency)) - 1;
   if (period > UINT16_MAX) emb::panic();
 
-  emb::mmio2::read(reg.CTRL1)
+  emb::mmio::read(reg.CTRL1)
       .clear(TMR_CTRL1_CNTDIR | TMR_CTRL1_CAMSEL) // edge-aligned, up counting
-      .modify({emb::mmio2::unchecked, TMR_CTRL1_CLKDIV, conf.clkdiv})
+      .modify({emb::mmio::unchecked, TMR_CTRL1_CLKDIV, conf.clkdiv})
       .write();
   reg.AUTORLD = period;
   reg.PSC = conf.prescaler.value();
   reg.REPCNT = 0;
   reg.CEG = TMR_CEG_UEG;
-  emb::mmio2::read(reg.CTRL1).set(TMR_CTRL1_ARPEN).write();
+  emb::mmio::read(reg.CTRL1).set(TMR_CTRL1_ARPEN).write();
 }
 
 } // namespace apm32::f4::tim::pwm
