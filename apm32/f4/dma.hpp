@@ -5,7 +5,7 @@
 #include <apm32/f4/nvic.hpp>
 
 #include <emb/meta.hpp>
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 
 #include <cstddef>
 
@@ -19,7 +19,7 @@ struct dma1 {
   static inline controller_registers& reg = *DMA1;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_AHB1CLKEN_DMA1EN>(RCM->AHB1CLKEN);
+    emb::mmio2::read(RCM->AHB1CLKEN).set(RCM_AHB1CLKEN_DMA1EN).write();
   };
 };
 
@@ -27,7 +27,7 @@ struct dma2 {
   static inline controller_registers& reg = *DMA2;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_AHB1CLKEN_DMA2EN>(RCM->AHB1CLKEN);
+    emb::mmio2::read(RCM->AHB1CLKEN).set(RCM_AHB1CLKEN_DMA2EN).write();
   };
 };
 
