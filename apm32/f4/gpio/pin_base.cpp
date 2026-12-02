@@ -2,7 +2,7 @@
 
 #include <apm32/f4/core.hpp>
 
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 #include <emb/panic.hpp>
 
 #include <bit>
@@ -19,10 +19,10 @@ void write_pin_field(std::uint32_t volatile& reg,
                      std::uint32_t pos,
                      std::uint32_t value)
 {
-  using emb::mmio2::unchecked;
-  emb::mmio2::field_mask<std::uint32_t> const mask{unchecked, low_mask << pos};
+  using emb::mmio::unchecked;
+  emb::mmio::field_mask<std::uint32_t> const mask{unchecked, low_mask << pos};
   // Pin configuration values (including raw AF numbers) use only the low bits.
-  emb::mmio2::read(reg).modify({unchecked, mask, value & low_mask}).write();
+  emb::mmio::read(reg).modify({unchecked, mask, value & low_mask}).write();
 }
 
 } // namespace
@@ -41,8 +41,8 @@ detail::pin_base::pin_base(port p,
   used_pins_[port_idx] |= std::uint16_t(pin_);
 
   if (!is_clock_enabled_[port_idx]) {
-    emb::mmio2::read(RCM->AHB1CLKEN)
-        .set({emb::mmio2::unchecked, port_clock_bits_[port_idx]})
+    emb::mmio::read(RCM->AHB1CLKEN)
+        .set({emb::mmio::unchecked, port_clock_bits_[port_idx]})
         .write();
     is_clock_enabled_[port_idx] = true;
   }
