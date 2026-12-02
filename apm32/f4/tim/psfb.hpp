@@ -45,10 +45,6 @@ void configure_psfb_timebase(registers& reg,
                              emb::units::hz_f32 clk_freq,
                              psfb_pwm_config const& conf);
 
-// Force inactive level = 0b100, Toggle mode = 0b011
-inline constexpr std::uint32_t oc_mode_force_inactive = 0b100u;
-inline constexpr std::uint32_t oc_mode_toggle = 0b011u;
-
 template<advanced_timer Tim, timer_channel Ch>
   requires(emb::same_as_any<Ch, channel1, channel2>)
 void configure_psfb_channel()
@@ -57,10 +53,10 @@ void configure_psfb_channel()
   auto& ccm = Tim::reg.*Ch::ccmode::reg;
   emb::mmio::read(ccm)
       .set(Ch::ccmode::oc_preload_enable)
-      .modify({Ch::ccmode::oc_mode_mask, oc_mode_force_inactive})
+      .modify({Ch::ccmode::oc_mode_mask, oc_mode::force_inactive})
       .write();
   emb::mmio::read(ccm)
-      .modify({Ch::ccmode::oc_mode_mask, oc_mode_toggle})
+      .modify({Ch::ccmode::oc_mode_mask, oc_mode::toggle})
       .write();
 
   emb::mmio::read(Tim::reg.CCEN)

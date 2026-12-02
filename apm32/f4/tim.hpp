@@ -300,6 +300,13 @@ enum class trigger_output : std::uint32_t {
   oc4ref
 };
 
+enum class oc_mode : std::uint32_t {
+  frozen = 0b000u,
+  toggle = 0b011u,
+  force_inactive = 0b100u,
+  pwm1 = 0b110u
+};
+
 template<timer_instance Tim>
 void enable_counter()
 {

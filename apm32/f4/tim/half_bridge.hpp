@@ -46,16 +46,13 @@ void configure_half_bridge_timebase(registers& reg,
                                     emb::units::hz_f32 clk_freq,
                                     half_bridge_pwm_config const& conf);
 
-// PWM1 mode = 0b110
-inline constexpr std::uint32_t oc_mode_pwm1 = 0b110u;
-
 template<advanced_timer Tim, timer_channel Ch>
   requires(!std::same_as<Ch, channel4>)
 void configure_half_bridge_channel()
 {
   emb::mmio::read(Tim::reg.*Ch::ccmode::reg)
       .set(Ch::ccmode::oc_preload_enable)
-      .modify({Ch::ccmode::oc_mode_mask, oc_mode_pwm1})
+      .modify({Ch::ccmode::oc_mode_mask, oc_mode::pwm1})
       .write();
 
   emb::mmio::read(Tim::reg.CCEN)
