@@ -12,21 +12,6 @@
 
 namespace apm32::f4::gpio {
 
-namespace {
-
-void write_pin_field(std::uint32_t volatile& reg,
-                     std::uint32_t low_mask,
-                     std::uint32_t pos,
-                     std::uint32_t value)
-{
-  using emb::mmio::unchecked;
-  emb::mmio::field_mask<std::uint32_t> const mask{unchecked, low_mask << pos};
-  // Pin configuration values (including raw AF numbers) use only the low bits.
-  emb::mmio::read(reg).modify({unchecked, mask, value & low_mask}).write();
-}
-
-} // namespace
-
 detail::pin_base::pin_base(port p,
                            std::uint16_t pin_mask,
                            std::uint32_t mode_val,
@@ -36,38 +21,43 @@ detail::pin_base::pin_base(port p,
                            std::optional<std::uint32_t> altfunc)
     : port_(p), pin_(pin_mask), regs_(ports[std::to_underlying(p)])
 {
+  using namespace emb::mmio;
+
   std::size_t const port_idx = std::to_underlying(port_);
   if (used_pins_[port_idx] & pin_) emb::panic();
   used_pins_[port_idx] |= std::uint16_t(pin_);
 
   if (!is_clock_enabled_[port_idx]) {
-    emb::mmio::read(RCM->AHB1CLKEN)
-        .set({emb::mmio::unchecked, port_clock_bits_[port_idx]})
-        .write();
+    read(RCM->AHB1CLKEN).set({unchecked, port_clock_bits_[port_idx]}).write();
     is_clock_enabled_[port_idx] = true;
   }
 
-  auto const pin_no = static_cast<std::uint32_t>(std::countr_zero(pin_));
-  auto const pin2 = pin_no * 2u;
+  auto const pin_num = static_cast<std::uint32_t>(std::countr_zero(pin_));
+  auto const pin_num_x2 = pin_num * 2u;
 
   // configure alternate function (before setting mode)
   if (mode_val == mode::alternate && altfunc.has_value()) {
-    std::uint32_t const alf_idx = pin_no / 8u;
-    std::uint32_t const alf_pos = (pin_no % 8u) * 4u;
-    write_pin_field(regs_->ALF[alf_idx], 0xFu, alf_pos, *altfunc);
+    std::uint32_t const alf_idx = pin_num / 8u;
+    std::uint32_t const alf_pos = (pin_num % 8u) * 4u;
+    auto const alf_mask = field_mask<uint32_t>{unchecked, 0xFu << alf_pos};
+    read(regs_->ALF[alf_idx]).modify({unchecked, alf_mask, *altfunc}).write();
   }
 
   // MODE register (2 bits per pin)
-  write_pin_field(regs_->MODE, 0x3u, pin2, mode_val);
+  auto const mode_mask = field_mask<uint32_t>{unchecked, 0x3u << pin_num_x2};
+  read(regs_->MODE).modify({unchecked, mode_mask, mode_val}).write();
 
   // OMODE register (1 bit per pin)
-  write_pin_field(regs_->OMODE, 0x1u, pin_no, otype_val);
+  auto const omode_mask = field_mask<uint32_t>{unchecked, 0x1u << pin_num};
+  read(regs_->OMODE).modify({unchecked, omode_mask, otype_val}).write();
 
   // OSSEL register (2 bits per pin)
-  write_pin_field(regs_->OSSEL, 0x3u, pin2, speed_val);
+  auto const ossel_mask = field_mask<uint32_t>{unchecked, 0x3u << pin_num_x2};
+  read(regs_->OSSEL).modify({unchecked, ossel_mask, speed_val}).write();
 
   // PUPD register (2 bits per pin)
-  write_pin_field(regs_->PUPD, 0x3u, pin2, pupd_val);
+  auto const pupd_mask = field_mask<uint32_t>{unchecked, 0x3u << pin_num_x2};
+  read(regs_->PUPD).modify({unchecked, pupd_mask, pupd_val}).write();
 }
 
 detail::pin_base::~pin_base()
