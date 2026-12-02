@@ -4,7 +4,7 @@
 #include <apm32/f4/rcc.hpp>
 
 #include <emb/chrono.hpp>
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 #include <emb/panic.hpp>
 
 #include <cstdint>
@@ -26,7 +26,7 @@ void steady_clock::init()
   NVIC_SetPriority(SysTick_IRQn, 0);
   SysTick->VAL = 0;
   // Reading CTRL also clears COUNTFLAG.
-  emb::mmio2::read(SysTick->CTRL)
+  emb::mmio::read(SysTick->CTRL)
       .set(SysTick_CTRL_CLKSOURCE_Msk
            | SysTick_CTRL_TICKINT_Msk
            | SysTick_CTRL_ENABLE_Msk)
