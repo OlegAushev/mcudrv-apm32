@@ -53,51 +53,29 @@ template<advanced_timer Tim, timer_channel Ch>
   requires(emb::same_as_any<Ch, channel1, channel2>)
 void configure_psfb_channel()
 {
-  registers& reg = Tim::reg;
+  // Force the output inactive before switching to toggle mode.
+  auto& ccm = Tim::reg.*Ch::ccmode::reg;
+  emb::mmio2::read(ccm)
+      .set(Ch::ccmode::oc_preload_enable)
+      .modify({Ch::ccmode::oc_mode_mask, oc_mode_force_inactive})
+      .write();
+  emb::mmio2::read(ccm)
+      .modify({Ch::ccmode::oc_mode_mask, oc_mode_toggle})
+      .write();
 
-  switch (Ch::idx) {
-  case channel_idx::ch1:
-    // force inactive level before configuration
-    emb::mmio2::read(reg.CCM1)
-        .set(TMR_CCM1_OC1PEN)
-        .modify({TMR_CCM1_OC1MOD, oc_mode_force_inactive})
-        .write();
-    emb::mmio2::read(reg.CCM1)
-        .modify({TMR_CCM1_OC1MOD, oc_mode_toggle})
-        .write();
-    emb::mmio2::read(reg.CCEN)
-        .set(TMR_CCEN_CC1EN | TMR_CCEN_CC1NEN)
-        .clear(TMR_CCEN_CC1POL | TMR_CCEN_CC1NPOL)
-        .write();
-    emb::mmio2::read(reg.CTRL2)
-        .clear(TMR_CTRL2_OC1OIS | TMR_CTRL2_OC1NOIS)
-        .write();
-    reg.CC1 = 0;
-    break;
-  case channel_idx::ch2:
-    emb::mmio2::read(reg.CCM1)
-        .set(TMR_CCM1_OC2PEN)
-        .modify({TMR_CCM1_OC2MOD, oc_mode_force_inactive})
-        .write();
-    emb::mmio2::read(reg.CCM1)
-        .modify({TMR_CCM1_OC2MOD, oc_mode_toggle})
-        .write();
-    emb::mmio2::read(reg.CCEN)
-        .set(TMR_CCEN_CC2EN | TMR_CCEN_CC2NEN)
-        .clear(TMR_CCEN_CC2POL | TMR_CCEN_CC2NPOL)
-        .write();
-    emb::mmio2::read(reg.CTRL2)
-        .clear(TMR_CTRL2_OC2OIS | TMR_CTRL2_OC2NOIS)
-        .write();
-    reg.CC2 = 0;
-    break;
-  case channel_idx::ch3:
-    std::unreachable();
-    break;
-  case channel_idx::ch4:
-    std::unreachable();
-    break;
-  }
+  emb::mmio2::read(Tim::reg.CCEN)
+      .set(Ch::ccenable::output_enable
+           | Ch::ccenable::complementary_output_enable)
+      .clear(Ch::ccenable::output_polarity
+             | Ch::ccenable::complementary_output_polarity)
+      .write();
+
+  emb::mmio2::read(Tim::reg.CTRL2)
+      .clear(Ch::control2::output_idle_state
+             | Ch::control2::complementary_output_idle_state)
+      .write();
+
+  Tim::reg.*Ch::cc::reg = 0;
 }
 
 } // namespace detail

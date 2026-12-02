@@ -53,53 +53,24 @@ template<advanced_timer Tim, timer_channel Ch>
   requires(!std::same_as<Ch, channel4>)
 void configure_half_bridge_channel()
 {
-  registers& reg = Tim::reg;
+  emb::mmio2::read(Tim::reg.*Ch::ccmode::reg)
+      .set(Ch::ccmode::oc_preload_enable)
+      .modify({Ch::ccmode::oc_mode_mask, oc_mode_pwm1})
+      .write();
 
-  switch (Ch::idx) {
-  case channel_idx::ch1:
-    emb::mmio2::read(reg.CCM1)
-        .set(TMR_CCM1_OC1PEN)
-        .modify({TMR_CCM1_OC1MOD, oc_mode_pwm1})
-        .write();
-    emb::mmio2::read(reg.CCEN)
-        .set(TMR_CCEN_CC1EN | TMR_CCEN_CC1NEN)
-        .clear(TMR_CCEN_CC1POL | TMR_CCEN_CC1NPOL)
-        .write();
-    emb::mmio2::read(reg.CTRL2)
-        .clear(TMR_CTRL2_OC1OIS | TMR_CTRL2_OC1NOIS)
-        .write();
-    reg.CC1 = 0;
-    break;
-  case channel_idx::ch2:
-    emb::mmio2::read(reg.CCM1)
-        .set(TMR_CCM1_OC2PEN)
-        .modify({TMR_CCM1_OC2MOD, oc_mode_pwm1})
-        .write();
-    emb::mmio2::read(reg.CCEN)
-        .set(TMR_CCEN_CC2EN | TMR_CCEN_CC2NEN)
-        .clear(TMR_CCEN_CC2POL | TMR_CCEN_CC2NPOL)
-        .write();
-    emb::mmio2::read(reg.CTRL2)
-        .clear(TMR_CTRL2_OC2OIS | TMR_CTRL2_OC2NOIS)
-        .write();
-    reg.CC2 = 0;
-    break;
-  case channel_idx::ch3:
-    emb::mmio2::read(reg.CCM2)
-        .set(TMR_CCM2_OC3PEN)
-        .modify({TMR_CCM2_OC3MOD, oc_mode_pwm1})
-        .write();
-    emb::mmio2::read(reg.CCEN)
-        .set(TMR_CCEN_CC3EN | TMR_CCEN_CC3NEN)
-        .clear(TMR_CCEN_CC3POL | TMR_CCEN_CC3NPOL)
-        .write();
-    emb::mmio2::read(reg.CTRL2)
-        .clear(TMR_CTRL2_OC3OIS | TMR_CTRL2_OC3NOIS)
-        .write();
-    reg.CC3 = 0;
-    break;
-  case channel_idx::ch4: std::unreachable(); break;
-  }
+  emb::mmio2::read(Tim::reg.CCEN)
+      .set(Ch::ccenable::output_enable
+           | Ch::ccenable::complementary_output_enable)
+      .clear(Ch::ccenable::output_polarity
+             | Ch::ccenable::complementary_output_polarity)
+      .write();
+
+  emb::mmio2::read(Tim::reg.CTRL2)
+      .clear(Ch::control2::output_idle_state
+             | Ch::control2::complementary_output_idle_state)
+      .write();
+
+  Tim::reg.*Ch::cc::reg = 0;
 }
 
 } // namespace detail
