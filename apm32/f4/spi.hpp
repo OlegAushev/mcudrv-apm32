@@ -8,7 +8,8 @@
 #include <apm32/f4/rcc.hpp>
 
 #include <emb/meta.hpp>
-#include <emb/mmio.hpp>
+#include <emb/mmio.hpp> // Required by spi/blocking_master.hpp until its migration.
+#include <emb/mmio2.hpp>
 #include <emb/panic.hpp>
 #include <emb/units.hpp>
 
@@ -30,7 +31,7 @@ struct spi1 {
   static constexpr auto clock_frequency = rcc::pclk2_frequency<T>;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_APB2CLKEN_SPI1EN>(RCM->APB2CLKEN);
+    emb::mmio2::read(RCM->APB2CLKEN).set(RCM_APB2CLKEN_SPI1EN).write();
   };
 
   static constexpr std::uint32_t gpio_altfunc = gpio::altfunc::spi1;
@@ -43,7 +44,7 @@ struct spi2 {
   static constexpr auto clock_frequency = rcc::pclk1_frequency<T>;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_APB1CLKEN_SPI2EN>(RCM->APB1CLKEN);
+    emb::mmio2::read(RCM->APB1CLKEN).set(RCM_APB1CLKEN_SPI2EN).write();
   };
 
   static constexpr std::uint32_t gpio_altfunc = gpio::altfunc::spi2;
@@ -56,7 +57,7 @@ struct spi3 {
   static constexpr auto clock_frequency = rcc::pclk1_frequency<T>;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_APB1CLKEN_SPI3EN>(RCM->APB1CLKEN);
+    emb::mmio2::read(RCM->APB1CLKEN).set(RCM_APB1CLKEN_SPI3EN).write();
   };
 
   static constexpr std::uint32_t gpio_altfunc = gpio::altfunc::spi3;
@@ -119,13 +120,13 @@ concept frame_format = emb::same_as_any<T, std::uint8_t, std::uint16_t>;
 template<spi_instance Instance>
 void enable()
 {
-  emb::mmio::set<SPI_CTRL1_SPIEN>(Instance::reg.CTRL1);
+  emb::mmio2::read(Instance::reg.CTRL1).set(SPI_CTRL1_SPIEN).write();
 }
 
 template<spi_instance Instance>
 void disable()
 {
-  emb::mmio::clear<SPI_CTRL1_SPIEN>(Instance::reg.CTRL1);
+  emb::mmio2::read(Instance::reg.CTRL1).clear(SPI_CTRL1_SPIEN).write();
 }
 
 inline constexpr std::array<std::uint32_t, 8> clock_prescalers =
