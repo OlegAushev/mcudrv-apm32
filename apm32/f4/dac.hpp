@@ -5,8 +5,6 @@
 #include <apm32/f4/core.hpp>
 #include <apm32/f4/gpio/analog_pin.hpp>
 
-#include <emb/mmio.hpp>
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
