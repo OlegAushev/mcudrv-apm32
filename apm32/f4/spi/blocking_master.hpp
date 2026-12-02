@@ -8,7 +8,7 @@
 
 #include <emb/chrono.hpp>
 #include <emb/expected.hpp>
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 #include <emb/panic.hpp>
 #include <emb/spi/device.hpp>
 
@@ -74,11 +74,11 @@ public:
     auto const cpha = std::to_underlying(config.cpha) & 1u;
     auto const cpol = std::to_underlying(config.cpol) & 1u;
     auto const lsb_first = std::to_underlying(config.bit_order) & 1u;
-    emb::mmio2::read(reg.CTRL1)
-        .modify({emb::mmio2::unchecked, SPI_CTRL1_CPHA, cpha})
-        .modify({emb::mmio2::unchecked, SPI_CTRL1_CPOL, cpol})
-        .modify({emb::mmio2::unchecked, SPI_CTRL1_BRSEL, prescaler})
-        .modify({emb::mmio2::unchecked, SPI_CTRL1_LSBSEL, lsb_first})
+    emb::mmio::read(reg.CTRL1)
+        .modify({emb::mmio::unchecked, SPI_CTRL1_CPHA, cpha})
+        .modify({emb::mmio::unchecked, SPI_CTRL1_CPOL, cpol})
+        .modify({emb::mmio::unchecked, SPI_CTRL1_BRSEL, prescaler})
+        .modify({emb::mmio::unchecked, SPI_CTRL1_LSBSEL, lsb_first})
         .set(SPI_CTRL1_MSMCFG | SPI_CTRL1_SSEN | SPI_CTRL1_ISSEL)
         .clear(SPI_CTRL1_RXOMEN | SPI_CTRL1_BMEN)
         .modify({SPI_CTRL1_DFLSEL, std::is_same_v<FrameFormat, std::uint16_t>})
@@ -179,17 +179,17 @@ public:
 
   bool busy() const
   {
-    return emb::mmio2::test(reg.STS, SPI_STS_BSYFLG);
+    return emb::mmio::test(reg.STS, SPI_STS_BSYFLG);
   }
 
   bool rx_empty() const
   {
-    return !emb::mmio2::test(reg.STS, SPI_STS_RXBNEFLG);
+    return !emb::mmio::test(reg.STS, SPI_STS_RXBNEFLG);
   }
 
   bool tx_empty() const
   {
-    return emb::mmio2::test(reg.STS, SPI_STS_TXBEFLG);
+    return emb::mmio::test(reg.STS, SPI_STS_TXBEFLG);
   }
 
   bool can_get() const
@@ -221,7 +221,7 @@ public:
 
   std::expected<FrameFormat, error> get(std::chrono::milliseconds timeout) const
   {
-    if (emb::mmio2::test(reg.STS, SPI_STS_OVRFLG)) {
+    if (emb::mmio::test(reg.STS, SPI_STS_OVRFLG)) {
       clear_overrun();
       return std::unexpected(error::overrun);
     }
@@ -235,7 +235,7 @@ public:
   std::expected<void, error> put(FrameFormat data,
                                  std::chrono::milliseconds timeout)
   {
-    if (emb::mmio2::test(reg.STS, SPI_STS_OVRFLG)) {
+    if (emb::mmio::test(reg.STS, SPI_STS_OVRFLG)) {
       clear_overrun();
       return std::unexpected(error::overrun);
     }
