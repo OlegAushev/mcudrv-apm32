@@ -3,7 +3,7 @@
 #include <apm32/f4/core.hpp>
 #include <apm32/f4/gpio/output_pin.hpp>
 
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 
 #include <array>
 #include <cstdint>
@@ -95,8 +95,8 @@ public:
   {
     // wait_min_pulse() terminates only if a nonzero minimum
     // never exists without a running CYCCNT
-    emb::mmio2::read(CoreDebug->DEMCR).set(CoreDebug_DEMCR_TRCENA_Msk).write();
-    emb::mmio2::read(DWT->CTRL).set(DWT_CTRL_CYCCNTENA_Msk).write();
+    emb::mmio::read(CoreDebug->DEMCR).set(CoreDebug_DEMCR_TRCENA_Msk).write();
+    emb::mmio::read(DWT->CTRL).set(DWT_CTRL_CYCCNTENA_Msk).write();
     min_pulse_cycles_ = cycles;
   }
 
