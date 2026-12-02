@@ -1,6 +1,6 @@
 #include <apm32/f4/adc.hpp>
 
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 
 namespace apm32::f4::adc::detail {
 
@@ -15,7 +15,7 @@ void init_common()
   constexpr auto prescaler_field =
       detail::prescaler_to_field(clock_prescaler());
 
-  emb::mmio2::read(ADC123_COMMON->CCTRL)
+  emb::mmio::read(ADC123_COMMON->CCTRL)
       .modify({{ADC_CCTRL_ADCMSEL, 0u}, // independent mode
                {ADC_CCTRL_ADCPRE, prescaler_field},
                {ADC_CCTRL_DMAMODEDISSEL, 0u},
