@@ -9,7 +9,7 @@
 
 #include <emb/chrono.hpp>
 #include <emb/math.hpp>
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 #include <emb/units.hpp>
 
 #include <cassert>
@@ -53,19 +53,19 @@ template<advanced_timer Tim, timer_channel Ch>
   requires(!std::same_as<Ch, channel4>)
 void configure_half_bridge_channel()
 {
-  emb::mmio2::read(Tim::reg.*Ch::ccmode::reg)
+  emb::mmio::read(Tim::reg.*Ch::ccmode::reg)
       .set(Ch::ccmode::oc_preload_enable)
       .modify({Ch::ccmode::oc_mode_mask, oc_mode_pwm1})
       .write();
 
-  emb::mmio2::read(Tim::reg.CCEN)
+  emb::mmio::read(Tim::reg.CCEN)
       .set(Ch::ccenable::output_enable
            | Ch::ccenable::complementary_output_enable)
       .clear(Ch::ccenable::output_polarity
              | Ch::ccenable::complementary_output_polarity)
       .write();
 
-  emb::mmio2::read(Tim::reg.CTRL2)
+  emb::mmio::read(Tim::reg.CTRL2)
       .clear(Ch::control2::output_idle_state
              | Ch::control2::complementary_output_idle_state)
       .write();
@@ -154,16 +154,16 @@ public:
 
     // Trigger output
     if (conf.pwm.trgo) {
-      emb::mmio2::read(reg.CTRL2)
-          .modify({emb::mmio2::unchecked, TMR_CTRL2_MMSEL, *conf.pwm.trgo})
+      emb::mmio::read(reg.CTRL2)
+          .modify({emb::mmio::unchecked, TMR_CTRL2_MMSEL, *conf.pwm.trgo})
           .write();
     }
 
     // Interrupt configuration
-    emb::mmio2::read(reg.DIEN).set(TMR_DIEN_UIEN).write();
+    emb::mmio::read(reg.DIEN).set(TMR_DIEN_UIEN).write();
     set_irq_priority(update_irqn_, conf.pwm.update_irq_priority);
     if (bk_pin_) {
-      emb::mmio2::read(reg.DIEN).set(TMR_DIEN_BRKIEN).write();
+      emb::mmio::read(reg.DIEN).set(TMR_DIEN_BRKIEN).write();
       set_irq_priority(break_irqn_, conf.pwm.break_irq_priority);
     }
   }
@@ -216,7 +216,7 @@ public:
 
   bool outputs_enabled() const
   {
-    return emb::mmio2::test(reg.BDT, TMR_BDT_MOEN);
+    return emb::mmio::test(reg.BDT, TMR_BDT_MOEN);
   }
 
   bool break_input_asserted() const
@@ -225,7 +225,7 @@ public:
       return false;
     }
     return std::uint32_t(std::to_underlying(bk_pin_->read_level()))
-        == emb::mmio2::read(reg.BDT, TMR_BDT_BRKPOL);
+        == emb::mmio::read(reg.BDT, TMR_BDT_BRKPOL);
   }
 
   void enable_break_interrupt()
@@ -245,7 +245,7 @@ public:
     // Do not let the ISR acknowledge a break between the check and MOEN.
     nvic::irq_guard guard;
     if (!break_input_asserted() && !break_flag<instance>()) {
-      emb::mmio2::read(reg.BDT).set(TMR_BDT_MOEN).write();
+      emb::mmio::read(reg.BDT).set(TMR_BDT_MOEN).write();
       // Hardware can latch a pulse even while interrupts are masked.
       if (!break_flag<instance>()) return outputs_enabled();
     }
@@ -255,12 +255,12 @@ public:
 
   void disable_outputs()
   {
-    emb::mmio2::read(reg.BDT).clear(TMR_BDT_MOEN).write();
+    emb::mmio::read(reg.BDT).clear(TMR_BDT_MOEN).write();
   }
 
   count_direction timer_count_direction() const
   {
-    return emb::mmio2::test(reg.CTRL1, TMR_CTRL1_CNTDIR) ? count_direction::down
+    return emb::mmio::test(reg.CTRL1, TMR_CTRL1_CNTDIR) ? count_direction::down
                                                          : count_direction::up;
   }
 
