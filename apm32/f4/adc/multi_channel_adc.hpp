@@ -8,7 +8,6 @@
 
 #include <emb/meta/typelist.hpp>
 #include <emb/meta/unroll.hpp>
-#include <emb/mmio.hpp>
 
 #include <array>
 #include <cstddef>
@@ -184,13 +183,13 @@ public:
   void start_injected()
     requires(injected_count > 0 && !injected_trigger && !auto_injconv)
   {
-    emb::mmio::set<ADC_CTRL2_INJSWSC>(reg.CTRL2);
+    adc::start_injected<instance>();
   }
 
   void start_regular()
     requires(regular_count > 0 && !regular_trigger)
   {
-    emb::mmio::set<ADC_CTRL2_REGSWSC>(reg.CTRL2);
+    adc::start_regular<instance>();
   }
 
   template<unsigned Channel>
