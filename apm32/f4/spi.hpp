@@ -8,7 +8,6 @@
 #include <apm32/f4/rcc.hpp>
 
 #include <emb/meta.hpp>
-#include <emb/mmio.hpp> // Required by spi/blocking_master.hpp until its migration.
 #include <emb/mmio2.hpp>
 #include <emb/panic.hpp>
 #include <emb/units.hpp>

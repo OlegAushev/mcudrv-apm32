@@ -8,6 +8,7 @@
 
 #include <emb/chrono.hpp>
 #include <emb/expected.hpp>
+#include <emb/mmio2.hpp>
 #include <emb/panic.hpp>
 #include <emb/spi/device.hpp>
 
@@ -18,6 +19,8 @@
 #include <expected>
 #include <optional>
 #include <span>
+#include <type_traits>
+#include <utility>
 
 namespace apm32::f4::spi {
 
@@ -67,19 +70,19 @@ public:
   {
     instance::enable_clock();
 
-    emb::mmio::modify(reg.CTRL1,
-                      emb::mmio::bits<SPI_CTRL1_CPHA>(config.cpha),
-                      emb::mmio::bits<SPI_CTRL1_CPOL>(config.cpol),
-                      emb::mmio::bits<SPI_CTRL1_MSMCFG>(1),
-                      emb::mmio::bits<SPI_CTRL1_BRSEL>(
-                          calculate_prescaler<instance>(config.clk_frequency)),
-                      emb::mmio::bits<SPI_CTRL1_LSBSEL>(config.bit_order),
-                      emb::mmio::bits<SPI_CTRL1_SSEN>(1u),
-                      emb::mmio::bits<SPI_CTRL1_ISSEL>(1u),
-                      emb::mmio::bits<SPI_CTRL1_RXOMEN>(0u),
-                      emb::mmio::bits<SPI_CTRL1_BMEN>(0u),
-                      emb::mmio::bits<SPI_CTRL1_DFLSEL>(
-                          std::is_same_v<FrameFormat, std::uint8_t> ? 0u : 1u));
+    auto const prescaler = calculate_prescaler<instance>(config.clk_frequency);
+    auto const cpha = std::to_underlying(config.cpha) & 1u;
+    auto const cpol = std::to_underlying(config.cpol) & 1u;
+    auto const lsb_first = std::to_underlying(config.bit_order) & 1u;
+    emb::mmio2::read(reg.CTRL1)
+        .modify({emb::mmio2::unchecked, SPI_CTRL1_CPHA, cpha})
+        .modify({emb::mmio2::unchecked, SPI_CTRL1_CPOL, cpol})
+        .modify({emb::mmio2::unchecked, SPI_CTRL1_BRSEL, prescaler})
+        .modify({emb::mmio2::unchecked, SPI_CTRL1_LSBSEL, lsb_first})
+        .set(SPI_CTRL1_MSMCFG | SPI_CTRL1_SSEN | SPI_CTRL1_ISSEL)
+        .clear(SPI_CTRL1_RXOMEN | SPI_CTRL1_BMEN)
+        .modify({SPI_CTRL1_DFLSEL, std::is_same_v<FrameFormat, std::uint16_t>})
+        .write();
 
     mosi_pin_.emplace(
         gpio::alternate_pin_config{.port = config.mosi_pin.port,
@@ -176,17 +179,17 @@ public:
 
   bool busy() const
   {
-    return emb::mmio::test<SPI_STS_BSYFLG>(reg.STS);
+    return emb::mmio2::test(reg.STS, SPI_STS_BSYFLG);
   }
 
   bool rx_empty() const
   {
-    return !emb::mmio::test<SPI_STS_RXBNEFLG>(reg.STS);
+    return !emb::mmio2::test(reg.STS, SPI_STS_RXBNEFLG);
   }
 
   bool tx_empty() const
   {
-    return emb::mmio::test<SPI_STS_TXBEFLG>(reg.STS);
+    return emb::mmio2::test(reg.STS, SPI_STS_TXBEFLG);
   }
 
   bool can_get() const
@@ -218,7 +221,7 @@ public:
 
   std::expected<FrameFormat, error> get(std::chrono::milliseconds timeout) const
   {
-    if (emb::mmio::test<SPI_STS_OVRFLG>(reg.STS)) {
+    if (emb::mmio2::test(reg.STS, SPI_STS_OVRFLG)) {
       clear_overrun();
       return std::unexpected(error::overrun);
     }
@@ -232,7 +235,7 @@ public:
   std::expected<void, error> put(FrameFormat data,
                                  std::chrono::milliseconds timeout)
   {
-    if (emb::mmio::test<SPI_STS_OVRFLG>(reg.STS)) {
+    if (emb::mmio2::test(reg.STS, SPI_STS_OVRFLG)) {
       clear_overrun();
       return std::unexpected(error::overrun);
     }
