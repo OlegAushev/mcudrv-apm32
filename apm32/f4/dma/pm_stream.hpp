@@ -3,7 +3,7 @@
 #include <apm32/f4/dma.hpp>
 #include <apm32/f4/dma/buffer.hpp>
 
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 
 #include <array>
 #include <cstddef>
@@ -69,28 +69,27 @@ public:
   {
     controller_instance::enable_clock();
 
-    emb::mmio::modify(
-        stream_reg.SCFG,
-        emb::mmio::bits<DMA_SCFGx_CHSEL>(request_channel::idx),
-        emb::mmio::bits<DMA_SCFGx_DIRCFG>(0b00u), // periph to memory
-        emb::mmio::bits<DMA_SCFGx_CIRCMEN>(1u),   // circular mode
-        emb::mmio::bits<DMA_SCFGx_PERIM>(0u),     // no periph increment
-        emb::mmio::bits<DMA_SCFGx_MEMIM>(1u),     // memory increment
-        emb::mmio::bits<DMA_SCFGx_PERSIZECFG>(
-            detail::dma_size_cfg<typename memory_buffer_type::element_type>()),
-        emb::mmio::bits<DMA_SCFGx_MEMSIZECFG>(
-            detail::dma_size_cfg<typename memory_buffer_type::element_type>()),
-        emb::mmio::bits<DMA_SCFGx_PRILCFG>(0b10u) // high priority
-    );
+    constexpr auto size_cfg =
+        detail::dma_size_cfg<typename memory_buffer_type::element_type>();
+    emb::mmio2::read(stream_reg.SCFG)
+        .modify({{DMA_SCFGx_CHSEL, request_channel::idx},
+                 {DMA_SCFGx_DIRCFG, 0b00u}, // periph to memory
+                 {DMA_SCFGx_CIRCMEN, 1u},   // circular mode
+                 {DMA_SCFGx_PERIM, 0u},     // no periph increment
+                 {DMA_SCFGx_MEMIM, 1u},     // memory increment
+                 {DMA_SCFGx_PERSIZECFG, size_cfg},
+                 {DMA_SCFGx_MEMSIZECFG, size_cfg},
+                 {DMA_SCFGx_PRILCFG, 0b10u}}) // high priority
+        .write();
 
     if constexpr (!memory_buffer_type::double_buffer_mode) {
-      emb::mmio::clear<DMA_SCFGx_DBM>(stream_reg.SCFG);
+      emb::mmio2::read(stream_reg.SCFG).clear(DMA_SCFGx_DBM).write();
       stream_reg.NDATA = memory_buffer_type::size;
       stream_reg.M0ADDR =
           reinterpret_cast<std::uint32_t>(storage_.get().data.data());
     }
     else {
-      emb::mmio::set<DMA_SCFGx_DBM>(stream_reg.SCFG);
+      emb::mmio2::read(stream_reg.SCFG).set(DMA_SCFGx_DBM).write();
       stream_reg.NDATA = memory_buffer_type::size;
       stream_reg.M0ADDR =
           reinterpret_cast<std::uint32_t>(storage_.get().data1.data());
@@ -101,8 +100,9 @@ public:
     stream_reg.PADDR = reinterpret_cast<std::uint32_t>(periph_addr);
 
     // Interrupts configuration
-    emb::mmio::set<DMA_SCFGx_DMEIEN | DMA_SCFGx_TXEIEN | DMA_SCFGx_TXCIEN>(
-        stream_reg.SCFG);
+    emb::mmio2::read(stream_reg.SCFG)
+        .set(DMA_SCFGx_DMEIEN | DMA_SCFGx_TXEIEN | DMA_SCFGx_TXCIEN)
+        .write();
     set_irq_priority(stream_instance::irqn, conf.irq_priority);
   }
 
@@ -120,7 +120,7 @@ public:
   {
     using element = typename memory_buffer_type::element_type;
     auto const& b = storage_.get();
-    return emb::mmio::test<DMA_SCFGx_CTARG>(stream_reg.SCFG)
+    return emb::mmio2::test(stream_reg.SCFG, DMA_SCFGx_CTARG)
              ? std::span<element const>{b.data1.data(), b.data1.size()}
              : std::span<element const>{b.data2.data(), b.data2.size()};
   }
@@ -128,17 +128,17 @@ public:
   void enable()
   {
     nvic::enable_irq(stream_instance::irqn);
-    emb::mmio::set<DMA_SCFGx_EN>(stream_reg.SCFG);
+    emb::mmio2::read(stream_reg.SCFG).set(DMA_SCFGx_EN).write();
   }
 
   void ack_interrupt()
   {
     constexpr auto mask = detail::interrupt_clear_mask<stream_instance>();
     if constexpr (stream_instance::idx >= 4) {
-      dma_reg.HIFCLR = mask;
+      emb::mmio2::clear_w1(dma_reg.HIFCLR, mask);
     }
     else {
-      dma_reg.LIFCLR = mask;
+      emb::mmio2::clear_w1(dma_reg.LIFCLR, mask);
     }
   }
 };
