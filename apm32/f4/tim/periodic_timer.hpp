@@ -2,7 +2,7 @@
 
 #include <apm32/f4/tim.hpp>
 
-#include <emb/mmio2.hpp>
+#include <emb/mmio.hpp>
 
 #include <cstdint>
 #include <limits>
@@ -61,14 +61,14 @@ public:
     // Trigger output
     if constexpr (master_timer<Tim>) {
       if (conf.trgo) {
-        emb::mmio2::read(reg.CTRL2)
-            .modify({emb::mmio2::unchecked, TMR_CTRL2_MMSEL, *conf.trgo})
+        emb::mmio::read(reg.CTRL2)
+            .modify({emb::mmio::unchecked, TMR_CTRL2_MMSEL, *conf.trgo})
             .write();
       }
     }
 
     // Interrupt configuration
-    emb::mmio2::read(reg.DIEN).set(TMR_DIEN_UIEN).write();
+    emb::mmio::read(reg.DIEN).set(TMR_DIEN_UIEN).write();
     set_irq_priority(update_irqn_, conf.irq_priority);
   }
 
@@ -87,17 +87,17 @@ public:
 
   void ack_update_interrupt()
   {
-    emb::mmio2::clear_w0(reg.STS, TMR_STS_UIFLG);
+    emb::mmio::clear_w0(reg.STS, TMR_STS_UIFLG);
   }
 private:
   void enable_counter()
   {
-    emb::mmio2::read(reg.CTRL1).set(TMR_CTRL1_CNTEN).write();
+    emb::mmio::read(reg.CTRL1).set(TMR_CTRL1_CNTEN).write();
   }
 
   void disable_counter()
   {
-    emb::mmio2::read(reg.CTRL1).clear(TMR_CTRL1_CNTEN).write();
+    emb::mmio::read(reg.CTRL1).clear(TMR_CTRL1_CNTEN).write();
   }
 };
 
