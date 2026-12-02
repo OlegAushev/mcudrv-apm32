@@ -6,7 +6,7 @@
 #include <apm32/f4/nvic.hpp>
 #include <apm32/f4/rcc.hpp>
 
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 #include <emb/panic.hpp>
 #include <emb/units.hpp>
 
@@ -44,7 +44,7 @@ struct adc1 {
   static constexpr nvic::irq_number irqn = ADC_IRQn;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_APB2CLKEN_ADC1EN>(RCM->APB2CLKEN);
+    emb::mmio2::read(RCM->APB2CLKEN).set(RCM_APB2CLKEN_ADC1EN).write();
   };
 
   using dma_streams = emb::typelist<dma::dma2_stream0, dma::dma2_stream4>;
@@ -57,7 +57,7 @@ struct adc2 {
   static constexpr nvic::irq_number irqn = ADC_IRQn;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_APB2CLKEN_ADC2EN>(RCM->APB2CLKEN);
+    emb::mmio2::read(RCM->APB2CLKEN).set(RCM_APB2CLKEN_ADC2EN).write();
   };
 
   using dma_streams = emb::typelist<dma::dma2_stream2, dma::dma2_stream3>;
@@ -70,7 +70,7 @@ struct adc3 {
   static constexpr nvic::irq_number irqn = ADC_IRQn;
 
   static constexpr auto enable_clock = []() {
-    emb::mmio::set<RCM_APB2CLKEN_ADC3EN>(RCM->APB2CLKEN);
+    emb::mmio2::read(RCM->APB2CLKEN).set(RCM_APB2CLKEN_ADC3EN).write();
   };
 
   using dma_streams = emb::typelist<dma::dma2_stream0, dma::dma2_stream1>;
@@ -149,51 +149,57 @@ struct reg_trigger {
 template<adc_instance Instance>
 void start_injected()
 {
-  emb::mmio::set<ADC_CTRL2_INJSWSC>(Instance::reg.CTRL2);
+  emb::mmio2::read(Instance::reg.CTRL2).set(ADC_CTRL2_INJSWSC).write();
 }
 
 template<adc_instance Instance>
 void start_regular()
 {
-  emb::mmio::set<ADC_CTRL2_REGSWSC>(Instance::reg.CTRL2);
+  emb::mmio2::read(Instance::reg.CTRL2).set(ADC_CTRL2_REGSWSC).write();
 }
 
 template<adc_instance Instance>
 void arm_injected_trigger(trigger_edge edge)
 {
-  emb::mmio::write<ADC_CTRL2_INJEXTTRGEN>(Instance::reg.CTRL2,
-                                          std::to_underlying(edge));
+  constexpr auto low_mask = ADC_CTRL2_INJEXTTRGEN >> ADC_CTRL2_INJEXTTRGEN_Pos;
+  auto const value = std::to_underlying(edge) & low_mask;
+  emb::mmio2::read(Instance::reg.CTRL2)
+      .modify({emb::mmio2::unchecked, ADC_CTRL2_INJEXTTRGEN, value})
+      .write();
 }
 
 template<adc_instance Instance>
 void arm_regular_trigger(trigger_edge edge)
 {
-  emb::mmio::write<ADC_CTRL2_REGEXTTRGEN>(Instance::reg.CTRL2,
-                                          std::to_underlying(edge));
+  constexpr auto low_mask = ADC_CTRL2_REGEXTTRGEN >> ADC_CTRL2_REGEXTTRGEN_Pos;
+  auto const value = std::to_underlying(edge) & low_mask;
+  emb::mmio2::read(Instance::reg.CTRL2)
+      .modify({emb::mmio2::unchecked, ADC_CTRL2_REGEXTTRGEN, value})
+      .write();
 }
 
 template<adc_instance Instance>
 bool jeoc_flag()
 {
-  return emb::mmio::test<ADC_STS_INJEOCFLG>(Instance::reg.STS);
+  return emb::mmio2::test(Instance::reg.STS, ADC_STS_INJEOCFLG);
 }
 
 template<adc_instance Instance>
 void acknowledge_jeoc()
 {
-  emb::mmio::clear_w0<ADC_STS_INJEOCFLG>(Instance::reg.STS);
+  emb::mmio2::clear_w0(Instance::reg.STS, ADC_STS_INJEOCFLG);
 }
 
 template<adc_instance Instance>
 bool eoc_flag()
 {
-  return emb::mmio::test<ADC_STS_EOCFLG>(Instance::reg.STS);
+  return emb::mmio2::test(Instance::reg.STS, ADC_STS_EOCFLG);
 }
 
 template<adc_instance Instance>
 void acknowledge_eoc()
 {
-  emb::mmio::clear_w0<ADC_STS_EOCFLG>(Instance::reg.STS);
+  emb::mmio2::clear_w0(Instance::reg.STS, ADC_STS_EOCFLG);
 }
 
 inline constexpr std::array<std::uint32_t, 4> clock_prescalers = {2, 4, 6, 8};
