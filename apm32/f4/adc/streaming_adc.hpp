@@ -6,8 +6,6 @@
 #include <apm32/f4/dma/pm_stream.hpp>
 #include <apm32/f4/gpio/analog_pin.hpp>
 
-#include <emb/mmio.hpp>
-
 #include <array>
 #include <atomic>
 #include <cstddef>
