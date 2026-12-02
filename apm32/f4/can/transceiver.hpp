@@ -12,6 +12,7 @@
 #include <emb/concurrent/spsc_queue.hpp>
 #include <emb/delegate.hpp>
 #include <emb/meta.hpp>
+#include <emb/mmio2.hpp>
 #include <emb/panic.hpp>
 
 #include <cstddef>
@@ -121,16 +122,16 @@ public:
     Instance::enable_clock();
 
     // enter init mode
-    emb::mmio::set<CAN_MCTRL_INITREQ>(reg.MCTRL);
+    emb::mmio2::read(reg.MCTRL).set(CAN_MCTRL_INITREQ).write();
     timeout_t init_timeout(std::chrono::milliseconds(2));
-    while (!emb::mmio::test<CAN_MSTS_INITFLG>(reg.MSTS)) {
+    while (!emb::mmio2::test(reg.MSTS, CAN_MSTS_INITFLG)) {
       if (init_timeout.expired()) emb::panic();
     }
 
     // exit sleep mode
-    emb::mmio::clear<CAN_MCTRL_SLEEPREQ>(reg.MCTRL);
+    emb::mmio2::read(reg.MCTRL).clear(CAN_MCTRL_SLEEPREQ).write();
     timeout_t sleep_timeout(std::chrono::milliseconds(2));
-    while (emb::mmio::test<CAN_MSTS_SLEEPFLG>(reg.MSTS)) {
+    while (emb::mmio2::test(reg.MSTS, CAN_MSTS_SLEEPFLG)) {
       if (sleep_timeout.expired()) emb::panic();
     }
 
@@ -160,8 +161,9 @@ public:
     Instance::on_irq_sce = emb::make_delegate<&transceiver::on_irq_sce>(this);
 
     // interrupt configuration
-    emb::mmio::set<CAN_INTEN_FMIEN0 | CAN_INTEN_FMIEN1 | CAN_INTEN_TXMEIEN>(
-        reg.INTEN);
+    emb::mmio2::read(reg.INTEN)
+        .set(CAN_INTEN_FMIEN0 | CAN_INTEN_FMIEN1 | CAN_INTEN_TXMEIEN)
+        .write();
     nvic::set_irq_priority(rx0_irqn, config.rx_fifo0_irq_priority);
     nvic::set_irq_priority(rx1_irqn, config.rx_fifo1_irq_priority);
     nvic::set_irq_priority(tx_irqn, config.tx_irq_priority);
@@ -179,9 +181,9 @@ public:
     nvic::clear_pending_irq(sce_irqn);
     // TODO nvic::enable_irq(sce_irqn);
 
-    emb::mmio::clear<CAN_MCTRL_INITREQ>(reg.MCTRL);
+    emb::mmio2::read(reg.MCTRL).clear(CAN_MCTRL_INITREQ).write();
     timeout_t start_timeout(std::chrono::milliseconds(2));
-    while (emb::mmio::test<CAN_MSTS_INITFLG>(reg.MSTS)) {
+    while (emb::mmio2::test(reg.MSTS, CAN_MSTS_INITFLG)) {
       if (start_timeout.expired()) emb::panic();
     }
   }
@@ -214,7 +216,7 @@ public:
     emb::can::frame_t frame;
 
     std::uint32_t const rxmid = reg.sFIFOMailBox[fifo].RXMID;
-    if (!emb::mmio::test<CAN_RXMID0_IDTYPESEL>(rxmid)) {
+    if (!emb::mmio2::test(rxmid, CAN_RXMID0_IDTYPESEL)) {
       frame.format = emb::can::format_t::standard;
       frame.id = rxmid >> 21;
     }
@@ -224,17 +226,17 @@ public:
     }
 
     frame.len = std::uint8_t(
-        emb::mmio::read<CAN_RXDLEN0_DLCODE>(reg.sFIFOMailBox[fifo].RXDLEN));
+        emb::mmio2::read(reg.sFIFOMailBox[fifo].RXDLEN, CAN_RXDLEN0_DLCODE));
 
     frame.payload = std::bit_cast<emb::can::payload_t>(
         std::array{reg.sFIFOMailBox[fifo].RXMDL, reg.sFIFOMailBox[fifo].RXMDH});
 
     // release FIFO
     if constexpr (RxFifo == rx_fifo::_0) {
-      emb::mmio::set<CAN_RXF0_RFOM0>(reg.RXF0);
+      emb::mmio2::read(reg.RXF0).set(CAN_RXF0_RFOM0).write();
     }
     else {
-      emb::mmio::set<CAN_RXF1_RFOM1>(reg.RXF1);
+      emb::mmio2::read(reg.RXF1).set(CAN_RXF1_RFOM1).write();
     }
 
     return frame;
@@ -245,7 +247,7 @@ private:
   {
     std::uint32_t bank_offset = 0;
     if constexpr (std::same_as<Instance, can2>) {
-      bank_offset = emb::mmio::read<CAN_FCTRL_CAN2SB>(can1::reg.FCTRL);
+      bank_offset = emb::mmio2::read(can1::reg.FCTRL, CAN_FCTRL_CAN2SB);
     }
     return bank_offset + filters_used_;
   }
@@ -318,17 +320,17 @@ private:
 
   bool all_mailboxes_busy() const
   {
-    return !emb::mmio::test_any<CAN_TXSTS_TXMEFLG>(reg.TXSTS);
+    return !emb::mmio2::test_any(reg.TXSTS, CAN_TXSTS_TXMEFLG);
   }
 
   template<rx_fifo RxFifo>
   std::size_t rx_messages_pending() const
   {
     if constexpr (RxFifo == rx_fifo::_0) {
-      return emb::mmio::read<CAN_RXF0_FMNUM0>(reg.RXF0);
+      return emb::mmio2::read(reg.RXF0, CAN_RXF0_FMNUM0);
     }
     else {
-      return emb::mmio::read<CAN_RXF1_FMNUM1>(reg.RXF1);
+      return emb::mmio2::read(reg.RXF1, CAN_RXF1_FMNUM1);
     }
   }
 
@@ -343,7 +345,7 @@ private:
 
   void put_into_mailbox(emb::can::frame_t const& frame)
   {
-    auto mailbox = emb::mmio::read<CAN_TXSTS_EMNUM>(reg.TXSTS);
+    auto mailbox = emb::mmio2::read(reg.TXSTS, CAN_TXSTS_EMNUM);
     if (mailbox > 2) return;
 
     // ID
@@ -357,8 +359,11 @@ private:
     reg.sTxMailBox[mailbox].TXMID = txmid;
 
     // DLC
-    emb::mmio::write<CAN_TXDLEN0_DLCODE>(reg.sTxMailBox[mailbox].TXDLEN,
-                                         frame.len);
+    constexpr auto dlc_mask = CAN_TXDLEN0_DLCODE >> CAN_TXDLEN0_DLCODE_Pos;
+    auto const dlc = frame.len & dlc_mask;
+    emb::mmio2::read(reg.sTxMailBox[mailbox].TXDLEN)
+        .modify({emb::mmio2::unchecked, CAN_TXDLEN0_DLCODE, dlc})
+        .write();
 
     // data
     auto const words =
@@ -367,7 +372,9 @@ private:
     reg.sTxMailBox[mailbox].TXMDH = words[1];
 
     // request transmission
-    emb::mmio::set<CAN_TXMID0_TXMREQ>(reg.sTxMailBox[mailbox].TXMID);
+    emb::mmio2::read(reg.sTxMailBox[mailbox].TXMID)
+        .set(CAN_TXMID0_TXMREQ)
+        .write();
   }
 
 private:
@@ -387,9 +394,9 @@ private:
 
   void on_irq_tx()
   {
-    emb::mmio::clear_w1<
-        CAN_TXSTS_REQCFLG0 | CAN_TXSTS_REQCFLG1 | CAN_TXSTS_REQCFLG2>(
-        reg.TXSTS);
+    constexpr auto completed =
+        CAN_TXSTS_REQCFLG0 | CAN_TXSTS_REQCFLG1 | CAN_TXSTS_REQCFLG2;
+    emb::mmio2::clear_w1(reg.TXSTS, completed);
 
     populate_mailboxes();
   }
@@ -453,7 +460,9 @@ template<transceiver_traits Traits>
 init_filter_banks(transceiver<can1, Traits>& can1_xcvr)
 {
   filter_init_session fg;
-  emb::mmio::write<CAN_FCTRL_CAN2SB>(can1::reg.FCTRL, Traits.filter_count);
+  emb::mmio2::read(can1::reg.FCTRL)
+      .modify({CAN_FCTRL_CAN2SB, Traits.filter_count})
+      .write();
   return filter_setup<can1, Traits>{can1_xcvr};
 }
 
@@ -464,9 +473,9 @@ init_filter_banks(transceiver<can2, Traits>& can2_xcvr)
 {
   can1::enable_clock();
   filter_init_session fg;
-  emb::mmio::write<CAN_FCTRL_CAN2SB>(can1::reg.FCTRL, 0u);
+  emb::mmio2::read(can1::reg.FCTRL).modify({CAN_FCTRL_CAN2SB, 0u}).write();
   // leave CAN1 in init mode
-  emb::mmio::set<CAN_MCTRL_INITREQ>(can1::reg.MCTRL);
+  emb::mmio2::read(can1::reg.MCTRL).set(CAN_MCTRL_INITREQ).write();
   return filter_setup<can2, Traits>{can2_xcvr};
 }
 
@@ -478,7 +487,11 @@ init_filter_banks(transceiver<can1, Traits1>& can1_xcvr,
                   transceiver<can2, Traits2>& can2_xcvr)
 {
   filter_init_session fg;
-  emb::mmio::write<CAN_FCTRL_CAN2SB>(can1::reg.FCTRL, Traits1.filter_count);
+  // Keep the low field bits even if the unsigned sum in the constraint wraps.
+  constexpr auto bank_mask = CAN_FCTRL_CAN2SB >> CAN_FCTRL_CAN2SB_Pos;
+  emb::mmio2::read(can1::reg.FCTRL)
+      .modify({CAN_FCTRL_CAN2SB, Traits1.filter_count & bank_mask})
+      .write();
   return {filter_setup<can1, Traits1>{can1_xcvr},
           filter_setup<can2, Traits2>{can2_xcvr}};
 }
