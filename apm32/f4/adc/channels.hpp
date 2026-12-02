@@ -4,7 +4,7 @@
 
 #include <apm32/f4/gpio.hpp>
 
-#include <emb/mmio.hpp>
+#include <emb/mmio2.hpp>
 
 #include <array>
 #include <cstddef>
@@ -110,6 +110,17 @@ constexpr unsigned to_cycles(sampletime v)
 
 namespace detail {
 
+inline void write_channel_field(std::uint32_t volatile& reg,
+                                std::uint32_t low_mask,
+                                std::uint32_t pos,
+                                std::uint32_t value)
+{
+  using emb::mmio2::unchecked;
+  emb::mmio2::field_mask<std::uint32_t> const mask{unchecked, low_mask << pos};
+  auto const truncated = value & (mask.value() >> pos);
+  emb::mmio2::read(reg).modify({unchecked, mask, truncated}).write();
+}
+
 // sample time: 3 bits per channel
 // channels 0-9  -> SMPTIM2 at (ch * 3) bits
 // channels 10-17 -> SMPTIM1 at ((ch - 10) * 3) bits
@@ -117,11 +128,11 @@ inline void set_sample_time(registers& reg, unsigned ch, std::uint8_t smp)
 {
   if (ch < 10) {
     std::uint32_t const pos = ch * 3u;
-    emb::mmio::runtime::write(reg.SMPTIM2, 0x7u << pos, std::uint32_t(smp));
+    write_channel_field(reg.SMPTIM2, 0x7u, pos, smp);
   }
   else {
     std::uint32_t const pos = (ch - 10u) * 3u;
-    emb::mmio::runtime::write(reg.SMPTIM1, 0x7u << pos, std::uint32_t(smp));
+    write_channel_field(reg.SMPTIM1, 0x7u, pos, smp);
   }
 }
 
@@ -133,15 +144,15 @@ inline void set_regular_sequence(registers& reg, unsigned ch, std::uint8_t rank)
 {
   if (rank <= 6) {
     std::uint32_t const pos = (rank - 1u) * 5u;
-    emb::mmio::runtime::write(reg.REGSEQ3, 0x1Fu << pos, std::uint32_t(ch));
+    write_channel_field(reg.REGSEQ3, 0x1Fu, pos, ch);
   }
   else if (rank <= 12) {
     std::uint32_t const pos = (rank - 7u) * 5u;
-    emb::mmio::runtime::write(reg.REGSEQ2, 0x1Fu << pos, std::uint32_t(ch));
+    write_channel_field(reg.REGSEQ2, 0x1Fu, pos, ch);
   }
   else {
     std::uint32_t const pos = (rank - 13u) * 5u;
-    emb::mmio::runtime::write(reg.REGSEQ1, 0x1Fu << pos, std::uint32_t(ch));
+    write_channel_field(reg.REGSEQ1, 0x1Fu, pos, ch);
   }
 }
 
@@ -152,7 +163,7 @@ inline void set_injected_sequence(registers& reg,
                                   std::uint8_t slot)
 {
   std::uint32_t const pos = (slot - 1u) * 5u;
-  emb::mmio::runtime::write(reg.INJSEQ, 0x1Fu << pos, std::uint32_t(ch));
+  write_channel_field(reg.INJSEQ, 0x1Fu, pos, ch);
 }
 
 // injected offset: INJDOF1-4 registers
@@ -170,7 +181,7 @@ inline void set_injected_offset(registers& reg,
 
 inline void enable_temp_sensor_vrefint()
 {
-  emb::mmio::set<ADC_CCTRL_TSVREFEN>(ADC123_COMMON->CCTRL);
+  emb::mmio2::read(ADC123_COMMON->CCTRL).set(ADC_CCTRL_TSVREFEN).write();
 }
 
 } // namespace detail
