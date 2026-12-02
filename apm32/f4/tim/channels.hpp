@@ -15,18 +15,22 @@ enum class channel_idx : unsigned { ch1, ch2, ch3, ch4 };
 
 struct channel1 {
   static constexpr auto idx = channel_idx::ch1;
+  static constexpr auto capture_compare_flag = TMR_STS_CC1IFLG;
 };
 
 struct channel2 {
   static constexpr auto idx = channel_idx::ch2;
+  static constexpr auto capture_compare_flag = TMR_STS_CC2IFLG;
 };
 
 struct channel3 {
   static constexpr auto idx = channel_idx::ch3;
+  static constexpr auto capture_compare_flag = TMR_STS_CC3IFLG;
 };
 
 struct channel4 {
   static constexpr auto idx = channel_idx::ch4;
+  static constexpr auto capture_compare_flag = TMR_STS_CC4IFLG;
 };
 
 template<typename T>
@@ -60,41 +64,13 @@ enum class capture_filter : std::uint32_t {
 template<timer_instance Tim, timer_channel Ch>
 bool capture_compare_flag()
 {
-  if constexpr (std::same_as<Ch, channel1>) {
-    return emb::mmio2::test(Tim::reg.STS, TMR_STS_CC1IFLG);
-  }
-  else if constexpr (std::same_as<Ch, channel2>) {
-    return emb::mmio2::test(Tim::reg.STS, TMR_STS_CC2IFLG);
-  }
-  else if constexpr (std::same_as<Ch, channel3>) {
-    return emb::mmio2::test(Tim::reg.STS, TMR_STS_CC3IFLG);
-  }
-  else if constexpr (std::same_as<Ch, channel4>) {
-    return emb::mmio2::test(Tim::reg.STS, TMR_STS_CC4IFLG);
-  }
-  else {
-    std::unreachable();
-  }
+  return emb::mmio2::test(Tim::reg.STS, Ch::capture_compare_flag);
 }
 
 template<timer_instance Tim, timer_channel Ch>
 void acknowledge_capture_compare()
 {
-  if constexpr (std::same_as<Ch, channel1>) {
-    emb::mmio2::clear_w0(Tim::reg.STS, TMR_STS_CC1IFLG);
-  }
-  else if constexpr (std::same_as<Ch, channel2>) {
-    emb::mmio2::clear_w0(Tim::reg.STS, TMR_STS_CC2IFLG);
-  }
-  else if constexpr (std::same_as<Ch, channel3>) {
-    emb::mmio2::clear_w0(Tim::reg.STS, TMR_STS_CC3IFLG);
-  }
-  else if constexpr (std::same_as<Ch, channel4>) {
-    emb::mmio2::clear_w0(Tim::reg.STS, TMR_STS_CC4IFLG);
-  }
-  else {
-    std::unreachable();
-  }
+  emb::mmio2::clear_w0(Tim::reg.STS, Ch::capture_compare_flag);
 }
 
 } // namespace apm32::f4::tim
