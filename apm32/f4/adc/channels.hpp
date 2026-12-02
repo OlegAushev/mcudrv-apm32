@@ -110,29 +110,23 @@ constexpr unsigned to_cycles(sampletime v)
 
 namespace detail {
 
-inline void write_channel_field(std::uint32_t volatile& reg,
-                                std::uint32_t low_mask,
-                                std::uint32_t pos,
-                                std::uint32_t value)
-{
-  using emb::mmio::unchecked;
-  emb::mmio::field_mask<std::uint32_t> const mask{unchecked, low_mask << pos};
-  auto const truncated = value & (mask.value() >> pos);
-  emb::mmio::read(reg).modify({unchecked, mask, truncated}).write();
-}
-
 // sample time: 3 bits per channel
 // channels 0-9  -> SMPTIM2 at (ch * 3) bits
 // channels 10-17 -> SMPTIM1 at ((ch - 10) * 3) bits
 inline void set_sample_time(registers& reg, unsigned ch, std::uint8_t smp)
 {
+  using namespace emb::mmio;
+  auto mask = [](uint32_t pos) -> field_mask<uint32_t> {
+    return {unchecked, 0x7u << pos};
+  };
+
   if (ch < 10) {
     std::uint32_t const pos = ch * 3u;
-    write_channel_field(reg.SMPTIM2, 0x7u, pos, smp);
+    read(reg.SMPTIM2).modify({unchecked, mask(pos), smp}).write();
   }
   else {
     std::uint32_t const pos = (ch - 10u) * 3u;
-    write_channel_field(reg.SMPTIM1, 0x7u, pos, smp);
+    read(reg.SMPTIM1).modify({unchecked, mask(pos), smp}).write();
   }
 }
 
@@ -142,17 +136,22 @@ inline void set_sample_time(registers& reg, unsigned ch, std::uint8_t smp)
 // ranks 13-16 -> REGSEQ1 at ((rank-13) * 5) bits
 inline void set_regular_sequence(registers& reg, unsigned ch, std::uint8_t rank)
 {
+  using namespace emb::mmio;
+  auto mask = [](uint32_t pos) -> field_mask<uint32_t> {
+    return {unchecked, 0x1Fu << pos};
+  };
+
   if (rank <= 6) {
     std::uint32_t const pos = (rank - 1u) * 5u;
-    write_channel_field(reg.REGSEQ3, 0x1Fu, pos, ch);
+    read(reg.REGSEQ3).modify({unchecked, mask(pos), ch}).write();
   }
   else if (rank <= 12) {
     std::uint32_t const pos = (rank - 7u) * 5u;
-    write_channel_field(reg.REGSEQ2, 0x1Fu, pos, ch);
+    read(reg.REGSEQ2).modify({unchecked, mask(pos), ch}).write();
   }
   else {
     std::uint32_t const pos = (rank - 13u) * 5u;
-    write_channel_field(reg.REGSEQ1, 0x1Fu, pos, ch);
+    read(reg.REGSEQ1).modify({unchecked, mask(pos), ch}).write();
   }
 }
 
@@ -162,8 +161,13 @@ inline void set_injected_sequence(registers& reg,
                                   unsigned ch,
                                   std::uint8_t slot)
 {
+  using namespace emb::mmio;
+  auto mask = [](uint32_t pos) -> field_mask<uint32_t> {
+    return {unchecked, 0x1Fu << pos};
+  };
+
   std::uint32_t const pos = (slot - 1u) * 5u;
-  write_channel_field(reg.INJSEQ, 0x1Fu, pos, ch);
+  read(reg.INJSEQ).modify({unchecked, mask(pos), ch}).write();
 }
 
 // injected offset: INJDOF1-4 registers
