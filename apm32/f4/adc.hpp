@@ -161,20 +161,16 @@ void start_regular()
 template<adc_instance Instance>
 void arm_injected_trigger(trigger_edge edge)
 {
-  constexpr auto low_mask = ADC_CTRL2_INJEXTTRGEN >> ADC_CTRL2_INJEXTTRGEN_Pos;
-  auto const value = std::to_underlying(edge) & low_mask;
   emb::mmio::read(Instance::reg.CTRL2)
-      .modify({emb::mmio::unchecked, ADC_CTRL2_INJEXTTRGEN, value})
+      .modify({emb::mmio::unchecked, ADC_CTRL2_INJEXTTRGEN, edge})
       .write();
 }
 
 template<adc_instance Instance>
 void arm_regular_trigger(trigger_edge edge)
 {
-  constexpr auto low_mask = ADC_CTRL2_REGEXTTRGEN >> ADC_CTRL2_REGEXTTRGEN_Pos;
-  auto const value = std::to_underlying(edge) & low_mask;
   emb::mmio::read(Instance::reg.CTRL2)
-      .modify({emb::mmio::unchecked, ADC_CTRL2_REGEXTTRGEN, value})
+      .modify({emb::mmio::unchecked, ADC_CTRL2_REGEXTTRGEN, edge})
       .write();
 }
 
