@@ -249,7 +249,7 @@ public:
     if (!break_input_asserted() && !break_flag<instance>()) {
       emb::mmio::read(reg.BDT).set(TMR_BDT_MOEN).write();
       // Interrupt masking does not prevent the timer from latching a pulse.
-      if (!break_flag<instance>()) return outputs_enabled();
+      if (!break_flag<instance>()) return true;
     }
     disable_outputs();
     return false;

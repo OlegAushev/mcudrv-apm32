@@ -243,8 +243,8 @@ public:
     nvic::irq_guard guard;
     if (!break_input_asserted() && !break_flag<instance>()) {
       emb::mmio::read(reg.BDT).set(TMR_BDT_MOEN).write();
-      // Hardware can latch a pulse even while interrupts are masked.
-      if (!break_flag<instance>()) return outputs_enabled();
+      // Interrupt masking does not prevent the timer from latching a pulse.
+      if (!break_flag<instance>()) return true;
     }
     disable_outputs();
     return false;
