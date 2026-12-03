@@ -300,12 +300,15 @@ enum class trigger_output : std::uint32_t {
   oc4ref
 };
 
+// clang-format off
 enum class oc_mode : std::uint32_t {
-  frozen = 0b000u,
-  toggle = 0b011u,
+  frozen         = 0b000u,
+  toggle         = 0b011u,
   force_inactive = 0b100u,
-  pwm1 = 0b110u
+  pwm1           = 0b110u,
+  pwm2           = 0b111u
 };
+// clang-format on
 
 template<timer_instance Tim>
 void enable_counter()
