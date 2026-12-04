@@ -22,7 +22,7 @@ struct sequence_config {
   bool auto_injected_conversion;
 };
 
-void init_sequence(registers& reg, sequence_config const& conf);
+void init_sequence(registers& regs, sequence_config const& conf);
 
 // Cross-channel check: the ranks of all channels of the given kind must
 // cover positions 1..count exactly — every position assigned once, no

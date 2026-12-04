@@ -135,7 +135,7 @@ public:
   static_assert(detail::uses_single_buffer<Traits>(),
                 "multi_channel_adc requires a single-buffer DMA stream");
 private:
-  static inline registers& reg = instance::reg;
+  static inline registers& regs = instance::regs;
   dma_stream_type dma_stream_;
   std::array<std::optional<gpio::analog_pin>, sizeof...(Channels)> pins_;
 public:
@@ -148,7 +148,7 @@ public:
     requires(!dma_enabled)
   {
     instance::enable_clock();
-    detail::init_sequence(reg, get_config());
+    detail::init_sequence(regs, get_config());
     init_channels();
   }
 
@@ -157,10 +157,10 @@ public:
       : dma_stream_(
             dma::peripheral_to_memory_stream_config{.irq_priority =
                                                         dma_irq_priority},
-            &reg.REGDATA)
+            &regs.REGDATA)
   {
     instance::enable_clock();
-    detail::init_sequence(reg, get_config());
+    detail::init_sequence(regs, get_config());
     init_channels();
   }
 
@@ -197,13 +197,13 @@ public:
   [[nodiscard]] std::uint16_t injected_result() const
   {
     if constexpr (Channel == 1)
-      return static_cast<std::uint16_t>(reg.INJDATA1);
+      return static_cast<std::uint16_t>(regs.INJDATA1);
     else if constexpr (Channel == 2)
-      return static_cast<std::uint16_t>(reg.INJDATA2);
+      return static_cast<std::uint16_t>(regs.INJDATA2);
     else if constexpr (Channel == 3)
-      return static_cast<std::uint16_t>(reg.INJDATA3);
+      return static_cast<std::uint16_t>(regs.INJDATA3);
     else if constexpr (Channel == 4)
-      return static_cast<std::uint16_t>(reg.INJDATA4);
+      return static_cast<std::uint16_t>(regs.INJDATA4);
   }
 
   template<unsigned Rank>
@@ -281,11 +281,11 @@ private:
     (
         [&] {
           std::optional<gpio::analog_pin_config> conf;
-          if constexpr (requires { Channels::init(reg, injected_count); }) {
-            conf = Channels::init(reg, injected_count); // injected channel
+          if constexpr (requires { Channels::init(regs, injected_count); }) {
+            conf = Channels::init(regs, injected_count); // injected channel
           }
           else {
-            conf = Channels::init(reg); // regular channel
+            conf = Channels::init(regs); // regular channel
           }
           if (conf) {
             pins_[i].emplace(*conf);

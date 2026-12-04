@@ -40,7 +40,7 @@ inline constexpr float codes_per_volt = 1 / lsb;
 
 struct adc1 {
   static inline common_registers& common_reg = *ADC123_COMMON;
-  static inline registers& reg = *ADC1;
+  static inline registers& regs = *ADC1;
   static constexpr nvic::irq_number irqn = ADC_IRQn;
 
   static constexpr auto enable_clock = []() {
@@ -53,7 +53,7 @@ struct adc1 {
 
 struct adc2 {
   static inline common_registers& common_reg = *ADC123_COMMON;
-  static inline registers& reg = *ADC2;
+  static inline registers& regs = *ADC2;
   static constexpr nvic::irq_number irqn = ADC_IRQn;
 
   static constexpr auto enable_clock = []() {
@@ -66,7 +66,7 @@ struct adc2 {
 
 struct adc3 {
   static inline common_registers& common_reg = *ADC123_COMMON;
-  static inline registers& reg = *ADC3;
+  static inline registers& regs = *ADC3;
   static constexpr nvic::irq_number irqn = ADC_IRQn;
 
   static constexpr auto enable_clock = []() {
@@ -149,19 +149,19 @@ struct reg_trigger {
 template<adc_instance Instance>
 void start_injected()
 {
-  emb::mmio::read(Instance::reg.CTRL2).set(ADC_CTRL2_INJSWSC).write();
+  emb::mmio::read(Instance::regs.CTRL2).set(ADC_CTRL2_INJSWSC).write();
 }
 
 template<adc_instance Instance>
 void start_regular()
 {
-  emb::mmio::read(Instance::reg.CTRL2).set(ADC_CTRL2_REGSWSC).write();
+  emb::mmio::read(Instance::regs.CTRL2).set(ADC_CTRL2_REGSWSC).write();
 }
 
 template<adc_instance Instance>
 void arm_injected_trigger(trigger_edge edge)
 {
-  emb::mmio::read(Instance::reg.CTRL2)
+  emb::mmio::read(Instance::regs.CTRL2)
       .modify({emb::mmio::unchecked, ADC_CTRL2_INJEXTTRGEN, edge})
       .write();
 }
@@ -169,7 +169,7 @@ void arm_injected_trigger(trigger_edge edge)
 template<adc_instance Instance>
 void arm_regular_trigger(trigger_edge edge)
 {
-  emb::mmio::read(Instance::reg.CTRL2)
+  emb::mmio::read(Instance::regs.CTRL2)
       .modify({emb::mmio::unchecked, ADC_CTRL2_REGEXTTRGEN, edge})
       .write();
 }
@@ -177,25 +177,25 @@ void arm_regular_trigger(trigger_edge edge)
 template<adc_instance Instance>
 bool jeoc_flag()
 {
-  return emb::mmio::test(Instance::reg.STS, ADC_STS_INJEOCFLG);
+  return emb::mmio::test(Instance::regs.STS, ADC_STS_INJEOCFLG);
 }
 
 template<adc_instance Instance>
 void acknowledge_jeoc()
 {
-  emb::mmio::clear_w0(Instance::reg.STS, ADC_STS_INJEOCFLG);
+  emb::mmio::clear_w0(Instance::regs.STS, ADC_STS_INJEOCFLG);
 }
 
 template<adc_instance Instance>
 bool eoc_flag()
 {
-  return emb::mmio::test(Instance::reg.STS, ADC_STS_EOCFLG);
+  return emb::mmio::test(Instance::regs.STS, ADC_STS_EOCFLG);
 }
 
 template<adc_instance Instance>
 void acknowledge_eoc()
 {
-  emb::mmio::clear_w0(Instance::reg.STS, ADC_STS_EOCFLG);
+  emb::mmio::clear_w0(Instance::regs.STS, ADC_STS_EOCFLG);
 }
 
 inline constexpr std::array<std::uint32_t, 4> clock_prescalers = {2, 4, 6, 8};
@@ -206,10 +206,14 @@ namespace detail {
 constexpr std::uint32_t prescaler_to_field(std::uint32_t prescaler)
 {
   switch (prescaler) {
-  case 2: return 0;
-  case 4: return 1;
-  case 6: return 2;
-  case 8: return 3;
+  case 2:
+    return 0;
+  case 4:
+    return 1;
+  case 6:
+    return 2;
+  case 8:
+    return 3;
   }
   std::unreachable();
 }

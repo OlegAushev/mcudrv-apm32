@@ -8,7 +8,7 @@
 
 namespace apm32::f4::tim::pwm {
 
-void detail::configure_bdt(registers& reg,
+void detail::configure_bdt(registers& regs,
                            emb::units::hz_f32 clk_freq,
                            emb::chrono::nanoseconds_i32 const& deadtime,
                            clock_division clkdiv,
@@ -30,7 +30,7 @@ void detail::configure_bdt(registers& reg,
        {unchecked, TMR_BDT_BRKEN, break_enabled},
        {unchecked, TMR_BDT_BRKPOL, break_active_high},
        {TMR_BDT_AOEN, 0u}}};
-  emb::mmio::read(reg.BDT).modify(update).write();
+  emb::mmio::read(regs.BDT).modify(update).write();
 }
 
 } // namespace apm32::f4::tim::pwm

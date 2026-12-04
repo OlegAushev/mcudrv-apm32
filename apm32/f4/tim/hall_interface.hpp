@@ -38,9 +38,9 @@ struct timebase_config {
   std::uint32_t counter_max;
 };
 
-void configure_timebase(registers& reg, timebase_config const& cfg);
+void configure_timebase(registers& regs, timebase_config const& cfg);
 
-void configure_channel(registers& reg, capture_filter filter);
+void configure_channel(registers& regs, capture_filter filter);
 
 template<timer_instance Tim>
 [[nodiscard]] gpio::alternate_pin_config
@@ -63,7 +63,7 @@ public:
   using instance = Tim;
   using counter_type = Tim::counter_type;
 private:
-  static inline registers& reg = instance::reg;
+  static inline registers& regs = instance::regs;
 
   static constexpr nvic::irq_number const irqn_ =
       instance::capture_compare_irqn;
@@ -107,11 +107,11 @@ public:
                      std::numeric_limits<counter_type>::max());
     }
 
-    detail::configure_timebase(reg, timebase_cfg);
-    detail::configure_channel(reg, cfg.filter);
+    detail::configure_timebase(regs, timebase_cfg);
+    detail::configure_channel(regs, cfg.filter);
 
     // Interrupt configuration
-    emb::mmio::read(reg.DIEN).set(TMR_DIEN_CC1IEN | TMR_DIEN_UIEN).write();
+    emb::mmio::read(regs.DIEN).set(TMR_DIEN_CC1IEN | TMR_DIEN_UIEN).write();
     set_irq_priority(irqn_, cfg.irq_priority);
   }
 
@@ -125,7 +125,7 @@ public:
 
   typename instance::counter_type captured_counter() const
   {
-    return static_cast<typename instance::counter_type>(reg.CC1);
+    return static_cast<typename instance::counter_type>(regs.CC1);
   }
 
   emb::units::sec_f32 captured_time() const
@@ -135,7 +135,7 @@ public:
 
   emb::units::sec_f32 time_since_capture() const
   {
-    return float(reg.CNT) * counter_period_;
+    return float(regs.CNT) * counter_period_;
   }
 
   std::array<emb::gpio::level, 3> input_levels() const

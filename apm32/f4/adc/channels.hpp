@@ -80,7 +80,11 @@ inline constexpr bool is_regular_sequence = false;
 template<unsigned... R>
 inline constexpr bool is_regular_sequence<regular_rank_sequence<R...>> = true;
 
-enum class channel_type { external, internal_temp, internal_vref };
+enum class channel_type {
+  external,
+  internal_temp,
+  internal_vref
+};
 
 enum class sampletime : std::uint32_t {
   cycles_3,
@@ -96,14 +100,22 @@ enum class sampletime : std::uint32_t {
 constexpr unsigned to_cycles(sampletime v)
 {
   switch (v) {
-  case sampletime::cycles_3:   return 3;
-  case sampletime::cycles_15:  return 15;
-  case sampletime::cycles_28:  return 28;
-  case sampletime::cycles_56:  return 56;
-  case sampletime::cycles_84:  return 84;
-  case sampletime::cycles_112: return 112;
-  case sampletime::cycles_144: return 144;
-  case sampletime::cycles_480: return 480;
+  case sampletime::cycles_3:
+    return 3;
+  case sampletime::cycles_15:
+    return 15;
+  case sampletime::cycles_28:
+    return 28;
+  case sampletime::cycles_56:
+    return 56;
+  case sampletime::cycles_84:
+    return 84;
+  case sampletime::cycles_112:
+    return 112;
+  case sampletime::cycles_144:
+    return 144;
+  case sampletime::cycles_480:
+    return 480;
   }
   std::unreachable();
 }
@@ -113,7 +125,7 @@ namespace detail {
 // sample time: 3 bits per channel
 // channels 0-9  -> SMPTIM2 at (ch * 3) bits
 // channels 10-17 -> SMPTIM1 at ((ch - 10) * 3) bits
-inline void set_sample_time(registers& reg, unsigned ch, std::uint8_t smp)
+inline void set_sample_time(registers& regs, unsigned ch, std::uint8_t smp)
 {
   using namespace emb::mmio;
   auto mask = [](uint32_t pos) -> field_mask<uint32_t> {
@@ -122,11 +134,11 @@ inline void set_sample_time(registers& reg, unsigned ch, std::uint8_t smp)
 
   if (ch < 10) {
     std::uint32_t const pos = ch * 3u;
-    read(reg.SMPTIM2).modify({unchecked, mask(pos), smp}).write();
+    read(regs.SMPTIM2).modify({unchecked, mask(pos), smp}).write();
   }
   else {
     std::uint32_t const pos = (ch - 10u) * 3u;
-    read(reg.SMPTIM1).modify({unchecked, mask(pos), smp}).write();
+    read(regs.SMPTIM1).modify({unchecked, mask(pos), smp}).write();
   }
 }
 
@@ -134,7 +146,9 @@ inline void set_sample_time(registers& reg, unsigned ch, std::uint8_t smp)
 // ranks 1-6   -> REGSEQ3 at ((rank-1) * 5) bits
 // ranks 7-12  -> REGSEQ2 at ((rank-7) * 5) bits
 // ranks 13-16 -> REGSEQ1 at ((rank-13) * 5) bits
-inline void set_regular_sequence(registers& reg, unsigned ch, std::uint8_t rank)
+inline void set_regular_sequence(registers& regs,
+                                 unsigned ch,
+                                 std::uint8_t rank)
 {
   using namespace emb::mmio;
   auto mask = [](uint32_t pos) -> field_mask<uint32_t> {
@@ -143,21 +157,21 @@ inline void set_regular_sequence(registers& reg, unsigned ch, std::uint8_t rank)
 
   if (rank <= 6) {
     std::uint32_t const pos = (rank - 1u) * 5u;
-    read(reg.REGSEQ3).modify({unchecked, mask(pos), ch}).write();
+    read(regs.REGSEQ3).modify({unchecked, mask(pos), ch}).write();
   }
   else if (rank <= 12) {
     std::uint32_t const pos = (rank - 7u) * 5u;
-    read(reg.REGSEQ2).modify({unchecked, mask(pos), ch}).write();
+    read(regs.REGSEQ2).modify({unchecked, mask(pos), ch}).write();
   }
   else {
     std::uint32_t const pos = (rank - 13u) * 5u;
-    read(reg.REGSEQ1).modify({unchecked, mask(pos), ch}).write();
+    read(regs.REGSEQ1).modify({unchecked, mask(pos), ch}).write();
   }
 }
 
 // injected sequence: 5 bits per slot, slots 1-4 at ((slot-1) * 5) bits
 // (right-alignment by sequence length is handled by the caller)
-inline void set_injected_sequence(registers& reg,
+inline void set_injected_sequence(registers& regs,
                                   unsigned ch,
                                   std::uint8_t slot)
 {
@@ -167,19 +181,27 @@ inline void set_injected_sequence(registers& reg,
   };
 
   std::uint32_t const pos = (slot - 1u) * 5u;
-  read(reg.INJSEQ).modify({unchecked, mask(pos), ch}).write();
+  read(regs.INJSEQ).modify({unchecked, mask(pos), ch}).write();
 }
 
 // injected offset: INJDOF1-4 registers
-inline void set_injected_offset(registers& reg,
+inline void set_injected_offset(registers& regs,
                                 std::uint8_t rank,
                                 std::uint16_t offset)
 {
   switch (rank) {
-  case 1: reg.INJDOF1 = offset; break;
-  case 2: reg.INJDOF2 = offset; break;
-  case 3: reg.INJDOF3 = offset; break;
-  case 4: reg.INJDOF4 = offset; break;
+  case 1:
+    regs.INJDOF1 = offset;
+    break;
+  case 2:
+    regs.INJDOF2 = offset;
+    break;
+  case 3:
+    regs.INJDOF3 = offset;
+    break;
+  case 4:
+    regs.INJDOF4 = offset;
+    break;
   }
 }
 
@@ -410,30 +432,30 @@ struct channel {
     return ranks[0];
   }
 
-  static std::optional<gpio::analog_pin_config> init(registers& reg)
+  static std::optional<gpio::analog_pin_config> init(registers& regs)
     requires is_regular_sequence<Ranks>
   {
     using namespace detail;
-    set_sample_time(reg, Channel::idx, static_cast<std::uint8_t>(sampletime));
+    set_sample_time(regs, Channel::idx, static_cast<std::uint8_t>(sampletime));
     for (auto rank : ranks) {
-      set_regular_sequence(reg, Channel::idx, static_cast<std::uint8_t>(rank));
+      set_regular_sequence(regs, Channel::idx, static_cast<std::uint8_t>(rank));
     }
     return finalize();
   }
 
-  static std::optional<gpio::analog_pin_config> init(registers& reg,
+  static std::optional<gpio::analog_pin_config> init(registers& regs,
                                                      unsigned injected_count)
     requires is_injected_sequence<Ranks>
   {
     using namespace detail;
-    set_sample_time(reg, Channel::idx, static_cast<std::uint8_t>(sampletime));
+    set_sample_time(regs, Channel::idx, static_cast<std::uint8_t>(sampletime));
     for (auto rank : ranks) {
       // INJSEQ is right-aligned: for N conversions the sequence occupies
       // slots INJSEQC(4-N+1)..INJSEQC4, so conversion order `rank` (1..N)
       // maps to slot (4 - N + rank). Result lands in INJDATA[rank].
       auto const slot = static_cast<std::uint8_t>(4u - injected_count + rank);
-      set_injected_sequence(reg, Channel::idx, slot);
-      set_injected_offset(reg, static_cast<std::uint8_t>(rank), 0);
+      set_injected_sequence(regs, Channel::idx, slot);
+      set_injected_offset(regs, static_cast<std::uint8_t>(rank), 0);
     }
     return finalize();
   }

@@ -24,7 +24,7 @@ using registers = TMR_TypeDef;
 inline constexpr std::size_t timer_count = 14;
 
 struct tim1 {
-  static inline registers& reg = *TMR1;
+  static inline registers& regs = *TMR1;
 
   using counter_type = std::uint16_t;
   static constexpr unsigned io_channel_count = 4;
@@ -44,7 +44,7 @@ struct tim1 {
 };
 
 struct tim2 {
-  static inline registers& reg = *TMR2;
+  static inline registers& regs = *TMR2;
 
   using counter_type = std::uint32_t;
   static constexpr unsigned io_channel_count = 4;
@@ -63,7 +63,7 @@ struct tim2 {
 };
 
 struct tim3 {
-  static inline registers& reg = *TMR3;
+  static inline registers& regs = *TMR3;
 
   using counter_type = std::uint16_t;
   static constexpr unsigned io_channel_count = 4;
@@ -82,7 +82,7 @@ struct tim3 {
 };
 
 struct tim4 {
-  static inline registers& reg = *TMR4;
+  static inline registers& regs = *TMR4;
 
   using counter_type = std::uint16_t;
   static constexpr unsigned io_channel_count = 4;
@@ -101,7 +101,7 @@ struct tim4 {
 };
 
 struct tim5 {
-  static inline registers& reg = *TMR5;
+  static inline registers& regs = *TMR5;
 
   using counter_type = std::uint32_t;
   static constexpr unsigned io_channel_count = 4;
@@ -120,7 +120,7 @@ struct tim5 {
 };
 
 struct tim6 {
-  static inline registers& reg = *TMR6;
+  static inline registers& regs = *TMR6;
 
   using counter_type = std::uint16_t;
   static constexpr unsigned io_channel_count = 0;
@@ -132,7 +132,7 @@ struct tim6 {
 };
 
 struct tim7 {
-  static inline registers& reg = *TMR7;
+  static inline registers& regs = *TMR7;
 
   using counter_type = std::uint16_t;
   static constexpr unsigned io_channel_count = 0;
@@ -144,7 +144,7 @@ struct tim7 {
 };
 
 struct tim8 {
-  static inline registers& reg = *TMR8;
+  static inline registers& regs = *TMR8;
 
   using counter_type = std::uint16_t;
   static constexpr unsigned io_channel_count = 4;
@@ -164,7 +164,7 @@ struct tim8 {
 };
 
 struct tim9 {
-  static inline registers& reg = *TMR9;
+  static inline registers& regs = *TMR9;
 
   using counter_type = std::uint16_t;
   static constexpr unsigned io_channel_count = 2;
@@ -176,7 +176,7 @@ struct tim9 {
 };
 
 struct tim10 {
-  static inline registers& reg = *TMR10;
+  static inline registers& regs = *TMR10;
 
   using counter_type = std::uint16_t;
   static constexpr unsigned io_channel_count = 1;
@@ -188,7 +188,7 @@ struct tim10 {
 };
 
 struct tim11 {
-  static inline registers& reg = *TMR11;
+  static inline registers& regs = *TMR11;
 
   using counter_type = std::uint16_t;
   static constexpr unsigned io_channel_count = 1;
@@ -200,7 +200,7 @@ struct tim11 {
 };
 
 struct tim12 {
-  static inline registers& reg = *TMR12;
+  static inline registers& regs = *TMR12;
 
   using counter_type = std::uint16_t;
   static constexpr unsigned io_channel_count = 2;
@@ -212,7 +212,7 @@ struct tim12 {
 };
 
 struct tim13 {
-  static inline registers& reg = *TMR13;
+  static inline registers& regs = *TMR13;
 
   using counter_type = std::uint16_t;
   static constexpr unsigned io_channel_count = 1;
@@ -224,7 +224,7 @@ struct tim13 {
 };
 
 struct tim14 {
-  static inline registers& reg = *TMR14;
+  static inline registers& regs = *TMR14;
 
   using counter_type = std::uint16_t;
   static constexpr unsigned io_channel_count = 1;
@@ -285,9 +285,16 @@ enum class clock_division : std::uint32_t {
   div4 = 0b10u
 };
 
-enum class count_direction : std::uint32_t { up, down };
+enum class count_direction : std::uint32_t {
+  up,
+  down
+};
 
-enum class counter_mode : std::uint32_t { up, down, updown };
+enum class counter_mode : std::uint32_t {
+  up,
+  down,
+  updown
+};
 
 enum class trigger_output : std::uint32_t {
   reset,
@@ -313,49 +320,49 @@ enum class oc_mode : std::uint32_t {
 template<timer_instance Tim>
 void enable_counter()
 {
-  emb::mmio::read(Tim::reg.CTRL1).set(TMR_CTRL1_CNTEN).write();
+  emb::mmio::read(Tim::regs.CTRL1).set(TMR_CTRL1_CNTEN).write();
 }
 
 template<timer_instance Tim>
 void disable_counter()
 {
-  emb::mmio::read(Tim::reg.CTRL1).clear(TMR_CTRL1_CNTEN).write();
+  emb::mmio::read(Tim::regs.CTRL1).clear(TMR_CTRL1_CNTEN).write();
 }
 
 template<timer_instance Tim>
 bool update_flag()
 {
-  return emb::mmio::test(Tim::reg.STS, TMR_STS_UIFLG);
+  return emb::mmio::test(Tim::regs.STS, TMR_STS_UIFLG);
 }
 
 template<timer_instance Tim>
 void acknowledge_update()
 {
-  emb::mmio::clear_w0(Tim::reg.STS, TMR_STS_UIFLG);
+  emb::mmio::clear_w0(Tim::regs.STS, TMR_STS_UIFLG);
 }
 
 template<advanced_timer Tim>
 void enable_break_interrupt()
 {
-  emb::mmio::read(Tim::reg.DIEN).set(TMR_DIEN_BRKIEN).write();
+  emb::mmio::read(Tim::regs.DIEN).set(TMR_DIEN_BRKIEN).write();
 }
 
 template<advanced_timer Tim>
 void disable_break_interrupt()
 {
-  emb::mmio::read(Tim::reg.DIEN).clear(TMR_DIEN_BRKIEN).write();
+  emb::mmio::read(Tim::regs.DIEN).clear(TMR_DIEN_BRKIEN).write();
 }
 
 template<timer_instance Tim>
 bool break_flag()
 {
-  return emb::mmio::test(Tim::reg.STS, TMR_STS_BRKIFLG);
+  return emb::mmio::test(Tim::regs.STS, TMR_STS_BRKIFLG);
 }
 
 template<timer_instance Tim>
 void acknowledge_break()
 {
-  emb::mmio::clear_w0(Tim::reg.STS, TMR_STS_BRKIFLG);
+  emb::mmio::clear_w0(Tim::regs.STS, TMR_STS_BRKIFLG);
 }
 
 namespace detail {

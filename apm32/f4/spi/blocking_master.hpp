@@ -52,7 +52,7 @@ public:
 private:
   using timeout_t = emb::chrono::timeout<chrono::steady_clock>;
 
-  static inline registers& reg = instance::reg;
+  static inline registers& regs = instance::regs;
 
   std::optional<gpio::alternate_pin> mosi_pin_;
   std::optional<gpio::alternate_pin> miso_pin_;
@@ -74,7 +74,7 @@ public:
     auto const cpha = std::to_underlying(config.cpha) & 1u;
     auto const cpol = std::to_underlying(config.cpol) & 1u;
     auto const lsb_first = std::to_underlying(config.bit_order) & 1u;
-    emb::mmio::read(reg.CTRL1)
+    emb::mmio::read(regs.CTRL1)
         .modify({emb::mmio::unchecked, SPI_CTRL1_CPHA, cpha})
         .modify({emb::mmio::unchecked, SPI_CTRL1_CPOL, cpol})
         .modify({emb::mmio::unchecked, SPI_CTRL1_BRSEL, prescaler})
@@ -179,17 +179,17 @@ public:
 
   bool busy() const
   {
-    return emb::mmio::test(reg.STS, SPI_STS_BSYFLG);
+    return emb::mmio::test(regs.STS, SPI_STS_BSYFLG);
   }
 
   bool rx_empty() const
   {
-    return !emb::mmio::test(reg.STS, SPI_STS_RXBNEFLG);
+    return !emb::mmio::test(regs.STS, SPI_STS_RXBNEFLG);
   }
 
   bool tx_empty() const
   {
-    return emb::mmio::test(reg.STS, SPI_STS_TXBEFLG);
+    return emb::mmio::test(regs.STS, SPI_STS_TXBEFLG);
   }
 
   bool can_get() const
@@ -205,7 +205,7 @@ public:
   std::optional<FrameFormat> try_get() const
   {
     if (can_get()) {
-      return static_cast<FrameFormat>(reg.DATA);
+      return static_cast<FrameFormat>(regs.DATA);
     }
     return {};
   }
@@ -213,7 +213,7 @@ public:
   std::optional<FrameFormat> try_put(FrameFormat data)
   {
     if (can_put()) {
-      reg.DATA = data;
+      regs.DATA = data;
       return data;
     }
     return {};
@@ -221,7 +221,7 @@ public:
 
   std::expected<FrameFormat, error> get(std::chrono::milliseconds timeout) const
   {
-    if (emb::mmio::test(reg.STS, SPI_STS_OVRFLG)) {
+    if (emb::mmio::test(regs.STS, SPI_STS_OVRFLG)) {
       clear_overrun();
       return std::unexpected(error::overrun);
     }
@@ -229,13 +229,13 @@ public:
     while (rx_empty()) {
       if (t.expired()) return std::unexpected(error::timeout);
     }
-    return static_cast<FrameFormat>(reg.DATA);
+    return static_cast<FrameFormat>(regs.DATA);
   }
 
   std::expected<void, error> put(FrameFormat data,
                                  std::chrono::milliseconds timeout)
   {
-    if (emb::mmio::test(reg.STS, SPI_STS_OVRFLG)) {
+    if (emb::mmio::test(regs.STS, SPI_STS_OVRFLG)) {
       clear_overrun();
       return std::unexpected(error::overrun);
     }
@@ -243,7 +243,7 @@ public:
     while (!tx_empty()) {
       if (t.expired()) return std::unexpected(error::timeout);
     }
-    reg.DATA = data;
+    regs.DATA = data;
     return {};
   }
 
@@ -301,8 +301,8 @@ public:
 private:
   void clear_overrun() const
   {
-    [[maybe_unused]] auto volatile d = reg.DATA;
-    [[maybe_unused]] auto volatile s = reg.STS;
+    [[maybe_unused]] auto volatile d = regs.DATA;
+    [[maybe_unused]] auto volatile s = regs.STS;
   }
 };
 

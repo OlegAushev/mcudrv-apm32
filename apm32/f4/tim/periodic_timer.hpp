@@ -19,7 +19,7 @@ struct periodic_timer_config {
 
 namespace detail {
 
-void configure_timebase(registers& reg,
+void configure_timebase(registers& regs,
                         emb::units::hz_f32 clk_freq,
                         periodic_timer_config const& conf,
                         std::uint32_t counter_max);
@@ -31,7 +31,7 @@ class periodic_timer {
 public:
   using instance = Tim;
 private:
-  static inline registers& reg = instance::reg;
+  static inline registers& regs = instance::regs;
 
   static constexpr nvic::irq_number const update_irqn_ = instance::update_irqn;
 
@@ -53,7 +53,7 @@ public:
     instance::enable_clock();
 
     detail::configure_timebase(
-        reg,
+        regs,
         instance::template clock_frequency<emb::units::hz_f32>(),
         conf,
         std::numeric_limits<typename instance::counter_type>::max());
@@ -61,14 +61,14 @@ public:
     // Trigger output
     if constexpr (master_timer<Tim>) {
       if (conf.trgo) {
-        emb::mmio::read(reg.CTRL2)
+        emb::mmio::read(regs.CTRL2)
             .modify({emb::mmio::unchecked, TMR_CTRL2_MMSEL, *conf.trgo})
             .write();
       }
     }
 
     // Interrupt configuration
-    emb::mmio::read(reg.DIEN).set(TMR_DIEN_UIEN).write();
+    emb::mmio::read(regs.DIEN).set(TMR_DIEN_UIEN).write();
     set_irq_priority(update_irqn_, conf.irq_priority);
   }
 
@@ -87,17 +87,17 @@ public:
 
   void ack_update_interrupt()
   {
-    emb::mmio::clear_w0(reg.STS, TMR_STS_UIFLG);
+    emb::mmio::clear_w0(regs.STS, TMR_STS_UIFLG);
   }
 private:
   void enable_counter()
   {
-    emb::mmio::read(reg.CTRL1).set(TMR_CTRL1_CNTEN).write();
+    emb::mmio::read(regs.CTRL1).set(TMR_CTRL1_CNTEN).write();
   }
 
   void disable_counter()
   {
-    emb::mmio::read(reg.CTRL1).clear(TMR_CTRL1_CNTEN).write();
+    emb::mmio::read(regs.CTRL1).clear(TMR_CTRL1_CNTEN).write();
   }
 };
 

@@ -24,7 +24,7 @@ inline constexpr std::size_t count = 3;
 inline constexpr emb::units::hz_f32 max_clock_frequency{42e6f};
 
 struct spi1 {
-  static inline registers& reg = *SPI1;
+  static inline registers& regs = *SPI1;
 
   template<typename T>
   static constexpr auto clock_frequency = rcc::pclk2_frequency<T>;
@@ -37,7 +37,7 @@ struct spi1 {
 };
 
 struct spi2 {
-  static inline registers& reg = *SPI2;
+  static inline registers& regs = *SPI2;
 
   template<typename T>
   static constexpr auto clock_frequency = rcc::pclk1_frequency<T>;
@@ -50,7 +50,7 @@ struct spi2 {
 };
 
 struct spi3 {
-  static inline registers& reg = *SPI3;
+  static inline registers& regs = *SPI3;
 
   template<typename T>
   static constexpr auto clock_frequency = rcc::pclk1_frequency<T>;
@@ -94,13 +94,25 @@ struct ss_pin_config {
   gpio::pin pin;
 };
 
-enum class clock_polarity : std::uint32_t { low = 0, high = 1 };
+enum class clock_polarity : std::uint32_t {
+  low = 0,
+  high = 1
+};
 
-enum class clock_phase : std::uint32_t { first_edge = 0, second_edge = 1 };
+enum class clock_phase : std::uint32_t {
+  first_edge = 0,
+  second_edge = 1
+};
 
-enum class data_length : std::uint32_t { bits_8 = 0, bits_16 = 1 };
+enum class data_length : std::uint32_t {
+  bits_8 = 0,
+  bits_16 = 1
+};
 
-enum class bit_order : std::uint32_t { msb_first = 0, lsb_first = 1 };
+enum class bit_order : std::uint32_t {
+  msb_first = 0,
+  lsb_first = 1
+};
 
 enum class baudrate_prescaler : std::uint32_t {
   div2 = 0b000,
@@ -119,13 +131,13 @@ concept frame_format = emb::same_as_any<T, std::uint8_t, std::uint16_t>;
 template<spi_instance Instance>
 void enable()
 {
-  emb::mmio::read(Instance::reg.CTRL1).set(SPI_CTRL1_SPIEN).write();
+  emb::mmio::read(Instance::regs.CTRL1).set(SPI_CTRL1_SPIEN).write();
 }
 
 template<spi_instance Instance>
 void disable()
 {
-  emb::mmio::read(Instance::reg.CTRL1).clear(SPI_CTRL1_SPIEN).write();
+  emb::mmio::read(Instance::regs.CTRL1).clear(SPI_CTRL1_SPIEN).write();
 }
 
 inline constexpr std::array<std::uint32_t, 8> clock_prescalers =

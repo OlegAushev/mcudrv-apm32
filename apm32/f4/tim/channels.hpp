@@ -11,7 +11,12 @@
 
 namespace apm32::f4::tim {
 
-enum class channel_idx : unsigned { ch1, ch2, ch3, ch4 };
+enum class channel_idx : unsigned {
+  ch1,
+  ch2,
+  ch3,
+  ch4
+};
 
 struct channel1 {
   static constexpr auto idx = channel_idx::ch1;
@@ -133,13 +138,13 @@ enum class capture_filter : std::uint32_t {
 template<timer_instance Tim, timer_channel Ch>
 bool capture_compare_flag()
 {
-  return emb::mmio::test(Tim::reg.STS, Ch::capture_compare_flag);
+  return emb::mmio::test(Tim::regs.STS, Ch::capture_compare_flag);
 }
 
 template<timer_instance Tim, timer_channel Ch>
 void acknowledge_capture_compare()
 {
-  emb::mmio::clear_w0(Tim::reg.STS, Ch::capture_compare_flag);
+  emb::mmio::clear_w0(Tim::regs.STS, Ch::capture_compare_flag);
 }
 
 } // namespace apm32::f4::tim

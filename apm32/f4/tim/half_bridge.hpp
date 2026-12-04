@@ -41,7 +41,7 @@ struct half_bridge_config {
 
 namespace detail {
 
-void configure_half_bridge_timebase(registers& reg,
+void configure_half_bridge_timebase(registers& regs,
                                     emb::units::hz_f32 clk_freq,
                                     half_bridge_pwm_config const& conf);
 
@@ -49,24 +49,24 @@ template<advanced_timer Tim, timer_channel Ch>
   requires(!std::same_as<Ch, channel4>)
 void configure_half_bridge_channel()
 {
-  emb::mmio::read(Tim::reg.*Ch::ccmode::reg)
+  emb::mmio::read(Tim::regs.*Ch::ccmode::reg)
       .set(Ch::ccmode::oc_preload_enable)
       .modify({Ch::ccmode::oc_mode_mask, oc_mode::pwm1})
       .write();
 
-  emb::mmio::read(Tim::reg.CCEN)
+  emb::mmio::read(Tim::regs.CCEN)
       .set(Ch::ccenable::output_enable
            | Ch::ccenable::complementary_output_enable)
       .clear(Ch::ccenable::output_polarity
              | Ch::ccenable::complementary_output_polarity)
       .write();
 
-  emb::mmio::read(Tim::reg.CTRL2)
+  emb::mmio::read(Tim::regs.CTRL2)
       .clear(Ch::control2::output_idle_state
              | Ch::control2::complementary_output_idle_state)
       .write();
 
-  Tim::reg.*Ch::cc::reg = 0;
+  Tim::regs.*Ch::cc::reg = 0;
 }
 
 } // namespace detail
@@ -78,14 +78,14 @@ public:
   using counter_type = Tim::counter_type;
   using dutycycle_type = std::array<emb::unsigned_pu_f32, LegCount>;
 private:
-  static inline registers& reg = instance::reg;
+  static inline registers& regs = instance::regs;
 
   static constexpr nvic::irq_number const update_irqn_ = instance::update_irqn;
 
   static constexpr nvic::irq_number const break_irqn_ = instance::break_irqn;
 
   static inline std::array<std::uint32_t volatile*, 4> const ccr_regs =
-      {&reg.CC1, &reg.CC2, &reg.CC3, &reg.CC4};
+      {&regs.CC1, &regs.CC2, &regs.CC3, &regs.CC4};
 
   emb::units::hz_f32 timebase_freq_;
   emb::units::hz_f32 min_freq_;
@@ -122,18 +122,19 @@ public:
     instance::enable_clock();
 
     detail::configure_half_bridge_timebase(
-        reg,
+        regs,
         instance::template clock_frequency<emb::units::hz_f32>(),
         conf.pwm);
 
-    period_ = 2.f * static_cast<float>(reg.AUTORLD) / timebase_freq_;
+    period_ = 2.f * static_cast<float>(regs.AUTORLD) / timebase_freq_;
 
     if (conf.bk_pin.has_value()) {
-      bk_pin_.emplace(detail::make_break_input_gpio_config(
-          *conf.bk_pin, instance::gpio_altfunc));
+      bk_pin_.emplace(
+          detail::make_break_input_gpio_config(*conf.bk_pin,
+                                               instance::gpio_altfunc));
     }
     detail::configure_bdt(
-        reg,
+        regs,
         instance::template clock_frequency<emb::units::hz_f32>(),
         conf.pwm.deadtime,
         conf.pwm.clkdiv,
@@ -146,16 +147,16 @@ public:
 
     // Trigger output
     if (conf.pwm.trgo) {
-      emb::mmio::read(reg.CTRL2)
+      emb::mmio::read(regs.CTRL2)
           .modify({emb::mmio::unchecked, TMR_CTRL2_MMSEL, *conf.pwm.trgo})
           .write();
     }
 
     // Interrupt configuration
-    emb::mmio::read(reg.DIEN).set(TMR_DIEN_UIEN).write();
+    emb::mmio::read(regs.DIEN).set(TMR_DIEN_UIEN).write();
     set_irq_priority(update_irqn_, conf.pwm.update_irq_priority);
     if (bk_pin_) {
-      emb::mmio::read(reg.DIEN).set(TMR_DIEN_BRKIEN).write();
+      emb::mmio::read(regs.DIEN).set(TMR_DIEN_BRKIEN).write();
       set_irq_priority(break_irqn_, conf.pwm.break_irq_priority);
     }
   }
@@ -190,7 +191,7 @@ public:
     assert(freq >= min_freq_);
     assert(freq <= max_freq_);
     auto const arr = static_cast<std::uint32_t>((timebase_freq_ / freq) / 2);
-    reg.AUTORLD = arr;
+    regs.AUTORLD = arr;
     period_ = 2.f * static_cast<float>(arr) / timebase_freq_;
   }
 
@@ -208,7 +209,7 @@ public:
 
   bool outputs_enabled() const
   {
-    return emb::mmio::test(reg.BDT, TMR_BDT_MOEN);
+    return emb::mmio::test(regs.BDT, TMR_BDT_MOEN);
   }
 
   bool break_input_asserted() const
@@ -217,7 +218,7 @@ public:
       return false;
     }
     return std::uint32_t(std::to_underlying(bk_pin_->read_level()))
-        == emb::mmio::read(reg.BDT, TMR_BDT_BRKPOL);
+        == emb::mmio::read(regs.BDT, TMR_BDT_BRKPOL);
   }
 
   void enable_break_interrupt()
@@ -237,7 +238,7 @@ public:
     // Do not let the ISR acknowledge a break between the check and MOEN.
     nvic::irq_guard guard;
     if (!break_input_asserted() && !break_flag<instance>()) {
-      emb::mmio::read(reg.BDT).set(TMR_BDT_MOEN).write();
+      emb::mmio::read(regs.BDT).set(TMR_BDT_MOEN).write();
       // Interrupt masking does not prevent the timer from latching a pulse.
       if (!break_flag<instance>()) return true;
     }
@@ -247,19 +248,19 @@ public:
 
   void disable_outputs()
   {
-    emb::mmio::read(reg.BDT).clear(TMR_BDT_MOEN).write();
+    emb::mmio::read(regs.BDT).clear(TMR_BDT_MOEN).write();
   }
 
   count_direction timer_count_direction() const
   {
-    return emb::mmio::test(reg.CTRL1, TMR_CTRL1_CNTDIR) ? count_direction::down
+    return emb::mmio::test(regs.CTRL1, TMR_CTRL1_CNTDIR) ? count_direction::down
                                                          : count_direction::up;
   }
 
   dutycycle_type dutycycle() const
   {
     dutycycle_type dutycycle;
-    float const reload_val = static_cast<float>(reg.AUTORLD);
+    float const reload_val = static_cast<float>(regs.AUTORLD);
     emb::unroll<LegCount>([&]<std::size_t I>() {
       dutycycle[I] =
           emb::unsigned_pu_f32{static_cast<float>(*ccr_regs[I]) / reload_val};
@@ -269,7 +270,7 @@ public:
 
   void set_dutycycle(dutycycle_type const& dutycycle)
   {
-    float const reload_val = static_cast<float>(reg.AUTORLD);
+    float const reload_val = static_cast<float>(regs.AUTORLD);
     emb::unroll<LegCount>([&]<std::size_t I>() {
       *ccr_regs[I] =
           static_cast<std::uint32_t>(dutycycle[I].value() * reload_val);

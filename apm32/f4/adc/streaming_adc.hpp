@@ -75,7 +75,7 @@ public:
       "streaming_adc needs a double buffer whose size is a multiple of "
       "regular_count");
 private:
-  static inline registers& reg = instance::reg;
+  static inline registers& regs = instance::regs;
   dma_stream_type dma_stream_;
   std::array<std::optional<gpio::analog_pin>, sizeof...(Channels)> pins_;
   std::atomic<bool> completed_ = false;
@@ -89,10 +89,10 @@ public:
       : dma_stream_(
             dma::peripheral_to_memory_stream_config{.irq_priority =
                                                         dma_irq_priority},
-            &reg.REGDATA)
+            &regs.REGDATA)
   {
     instance::enable_clock();
-    detail::init_sequence(reg, get_config());
+    detail::init_sequence(regs, get_config());
     init_channels();
   }
 
@@ -132,7 +132,7 @@ private:
     [[maybe_unused]] std::size_t i = 0;
     (
         [&] {
-          std::optional<gpio::analog_pin_config> conf = Channels::init(reg);
+          std::optional<gpio::analog_pin_config> conf = Channels::init(regs);
           if (conf) {
             pins_[i].emplace(*conf);
           }

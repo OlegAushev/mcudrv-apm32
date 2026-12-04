@@ -93,27 +93,27 @@ public:
 
     if (master_period > std::numeric_limits<counter_type>::max()) emb::panic();
 
-    emb::mmio::read(master::reg.CTRL1)
+    emb::mmio::read(master::regs.CTRL1)
         .clear(TMR_CTRL1_CNTDIR | TMR_CTRL1_CAMSEL) // edge-aligned, up counting
         .modify({emb::mmio::unchecked, TMR_CTRL1_CLKDIV, cfg.clock_division})
         .write();
 
-    emb::mmio::read(slave::reg.CTRL1)
+    emb::mmio::read(slave::regs.CTRL1)
         .clear(TMR_CTRL1_CNTDIR | TMR_CTRL1_CAMSEL) // edge-aligned, up counting
         .modify({emb::mmio::unchecked, TMR_CTRL1_CLKDIV, cfg.clock_division})
         .write();
 
-    master::reg.AUTORLD = master_period;
-    slave::reg.AUTORLD = std::numeric_limits<counter_type>::max();
+    master::regs.AUTORLD = master_period;
+    slave::regs.AUTORLD = std::numeric_limits<counter_type>::max();
 
-    master::reg.PSC = cfg.prescaler.value();
-    slave::reg.PSC = cfg.prescaler.value();
+    master::regs.PSC = cfg.prescaler.value();
+    slave::regs.PSC = cfg.prescaler.value();
 
-    master::reg.REPCNT = 0;
-    slave::reg.REPCNT = 0;
+    master::regs.REPCNT = 0;
+    slave::regs.REPCNT = 0;
 
-    emb::mmio::read(master::reg.CTRL1).set(TMR_CTRL1_ARPEN).write();
-    emb::mmio::read(slave::reg.CTRL1).set(TMR_CTRL1_ARPEN).write();
+    emb::mmio::read(master::regs.CTRL1).set(TMR_CTRL1_ARPEN).write();
+    emb::mmio::read(slave::regs.CTRL1).set(TMR_CTRL1_ARPEN).write();
 
     if (cfg.bk_pins[0].has_value()) {
       master_bkin_.emplace(
@@ -126,34 +126,34 @@ public:
                                                slave::gpio_altfunc));
     }
 
-    detail::configure_bdt(master::reg,
+    detail::configure_bdt(master::regs,
                           master::clock_frequency<emb::units::hz_f32>(),
                           cfg.deadtime,
                           cfg.clock_division,
                           cfg.bk_pins[0]);
 
-    detail::configure_bdt(slave::reg,
+    detail::configure_bdt(slave::regs,
                           slave::clock_frequency<emb::units::hz_f32>(),
                           cfg.deadtime,
                           cfg.clock_division,
                           cfg.bk_pins[1]);
 
     configure_channels(cfg.leading_leg, half_period_ticks_);
-    master::reg.CEG = TMR_CEG_UEG;
-    slave::reg.CEG = TMR_CEG_UEG;
+    master::regs.CEG = TMR_CEG_UEG;
+    slave::regs.CEG = TMR_CEG_UEG;
 
     master_out_.emplace(cfg.legs[0], master::gpio_altfunc);
     slave_out_.emplace(cfg.legs[1], slave::gpio_altfunc);
 
     // Interrupt configuration
-    emb::mmio::read(master::reg.DIEN).set(TMR_DIEN_UIEN).write();
+    emb::mmio::read(master::regs.DIEN).set(TMR_DIEN_UIEN).write();
     set_irq_priority(update_irqn_, cfg.update_irq_priority);
     if (master_bkin_) {
-      emb::mmio::read(master::reg.DIEN).set(TMR_DIEN_BRKIEN).write();
+      emb::mmio::read(master::regs.DIEN).set(TMR_DIEN_BRKIEN).write();
       set_irq_priority(master_break_irqn_, cfg.break_irq_priority);
     }
     if (slave_bkin_) {
-      emb::mmio::read(slave::reg.DIEN).set(TMR_DIEN_BRKIEN).write();
+      emb::mmio::read(slave::regs.DIEN).set(TMR_DIEN_BRKIEN).write();
       set_irq_priority(slave_break_irqn_, cfg.break_irq_priority);
     }
   }
@@ -192,14 +192,14 @@ public:
 
   bool any_leg_enabled() const
   {
-    return emb::mmio::test(master::reg.BDT, TMR_BDT_MOEN)
-        || emb::mmio::test(slave::reg.BDT, TMR_BDT_MOEN);
+    return emb::mmio::test(master::regs.BDT, TMR_BDT_MOEN)
+        || emb::mmio::test(slave::regs.BDT, TMR_BDT_MOEN);
   }
 
   bool both_legs_enabled() const
   {
-    return emb::mmio::test(master::reg.BDT, TMR_BDT_MOEN)
-        && emb::mmio::test(slave::reg.BDT, TMR_BDT_MOEN);
+    return emb::mmio::test(master::regs.BDT, TMR_BDT_MOEN)
+        && emb::mmio::test(slave::regs.BDT, TMR_BDT_MOEN);
   }
 
   bool break_input_asserted() const
@@ -207,12 +207,12 @@ public:
     bool const master_asserted =
         master_bkin_
             ? std::uint32_t(std::to_underlying(master_bkin_->read_level()))
-                  == emb::mmio::read(master::reg.BDT, TMR_BDT_BRKPOL)
+                  == emb::mmio::read(master::regs.BDT, TMR_BDT_BRKPOL)
             : false;
     bool const slave_asserted =
         slave_bkin_
             ? std::uint32_t(std::to_underlying(slave_bkin_->read_level()))
-                  == emb::mmio::read(slave::reg.BDT, TMR_BDT_BRKPOL)
+                  == emb::mmio::read(slave::regs.BDT, TMR_BDT_BRKPOL)
             : false;
     return master_asserted || slave_asserted;
   }
@@ -239,8 +239,8 @@ public:
     };
 
     if (!break_input_asserted() && !break_latched()) {
-      emb::mmio::read(master::reg.BDT).set(TMR_BDT_MOEN).write();
-      emb::mmio::read(slave::reg.BDT).set(TMR_BDT_MOEN).write();
+      emb::mmio::read(master::regs.BDT).set(TMR_BDT_MOEN).write();
+      emb::mmio::read(slave::regs.BDT).set(TMR_BDT_MOEN).write();
       // Interrupt masking does not prevent the timer from latching a pulse.
       if (!break_latched()) return true;
     }
@@ -251,13 +251,13 @@ public:
 
   void disable_outputs()
   {
-    emb::mmio::read(master::reg.BDT).clear(TMR_BDT_MOEN).write();
-    emb::mmio::read(slave::reg.BDT).clear(TMR_BDT_MOEN).write();
+    emb::mmio::read(master::regs.BDT).clear(TMR_BDT_MOEN).write();
+    emb::mmio::read(slave::regs.BDT).clear(TMR_BDT_MOEN).write();
   }
 
   void set_overlap(emb::unsigned_pu_f32 overlap)
   {
-    master::reg.CC1 = phase_compare(overlap);
+    master::regs.CC1 = phase_compare(overlap);
     overlap_ = overlap;
   }
 private:
@@ -272,14 +272,14 @@ private:
   static void configure_channels(psfb2_leading_leg leading_leg,
                                  uint32_t half_period_ticks)
   {
-    emb::mmio::read(master::reg.*channel1::ccmode::reg)
+    emb::mmio::read(master::regs.*channel1::ccmode::reg)
         .set(channel1::ccmode::oc_preload_enable)
         .modify({channel1::ccmode::oc_mode_mask, oc_mode::frozen})
         .write();
 
     bool const leading_a = leading_leg == psfb2_leading_leg::a;
 
-    master::reg.*channel1::cc::reg = leading_a ? 0 : half_period_ticks;
+    master::regs.*channel1::cc::reg = leading_a ? 0 : half_period_ticks;
 
     configure_output_channel<master, channel2>(oc_mode::pwm1,
                                                half_period_ticks);
@@ -287,11 +287,11 @@ private:
                                                         : oc_mode::pwm2,
                                               half_period_ticks);
 
-    emb::mmio::read(master::reg.CTRL2)
+    emb::mmio::read(master::regs.CTRL2)
         .modify({TMR_CTRL2_MMSEL, trigger_output::compare_pulse})
         .write();
 
-    emb::mmio::read(slave::reg.SMCTRL)
+    emb::mmio::read(slave::regs.SMCTRL)
         .modify({{TMR_SMCTRL_TRGSEL, 0b000u},  // ITR0 = TIM1_TRGO
                  {TMR_SMCTRL_SMFSEL, 0b100u}}) // Reset mode
         .write();
@@ -300,24 +300,24 @@ private:
   template<advanced_timer Tim, timer_channel Ch>
   static void configure_output_channel(oc_mode mode, uint32_t half_period_ticks)
   {
-    emb::mmio::read(Tim::reg.*Ch::ccmode::reg)
+    emb::mmio::read(Tim::regs.*Ch::ccmode::reg)
         .set(Ch::ccmode::oc_preload_enable)
         .modify({emb::mmio::unchecked, Ch::ccmode::oc_mode_mask, mode})
         .write();
 
-    emb::mmio::read(Tim::reg.CCEN)
+    emb::mmio::read(Tim::regs.CCEN)
         .set(Ch::ccenable::output_enable
              | Ch::ccenable::complementary_output_enable)
         .clear(Ch::ccenable::output_polarity
                | Ch::ccenable::complementary_output_polarity)
         .write();
 
-    emb::mmio::read(Tim::reg.CTRL2)
+    emb::mmio::read(Tim::regs.CTRL2)
         .clear(Ch::control2::output_idle_state
                | Ch::control2::complementary_output_idle_state)
         .write();
 
-    Tim::reg.*Ch::cc::reg = half_period_ticks;
+    Tim::regs.*Ch::cc::reg = half_period_ticks;
   }
 };
 

@@ -40,7 +40,7 @@ struct psfb_config {
 
 namespace detail {
 
-void configure_psfb_timebase(registers& reg,
+void configure_psfb_timebase(registers& regs,
                              emb::units::hz_f32 clk_freq,
                              psfb_pwm_config const& conf);
 
@@ -49,7 +49,7 @@ template<advanced_timer Tim, timer_channel Ch>
 void configure_psfb_channel()
 {
   // Force the output inactive before switching to toggle mode.
-  auto& ccm = Tim::reg.*Ch::ccmode::reg;
+  auto& ccm = Tim::regs.*Ch::ccmode::reg;
   emb::mmio::read(ccm)
       .set(Ch::ccmode::oc_preload_enable)
       .modify({Ch::ccmode::oc_mode_mask, oc_mode::force_inactive})
@@ -58,19 +58,19 @@ void configure_psfb_channel()
       .modify({Ch::ccmode::oc_mode_mask, oc_mode::toggle})
       .write();
 
-  emb::mmio::read(Tim::reg.CCEN)
+  emb::mmio::read(Tim::regs.CCEN)
       .set(Ch::ccenable::output_enable
            | Ch::ccenable::complementary_output_enable)
       .clear(Ch::ccenable::output_polarity
              | Ch::ccenable::complementary_output_polarity)
       .write();
 
-  emb::mmio::read(Tim::reg.CTRL2)
+  emb::mmio::read(Tim::regs.CTRL2)
       .clear(Ch::control2::output_idle_state
              | Ch::control2::complementary_output_idle_state)
       .write();
 
-  Tim::reg.*Ch::cc::reg = 0;
+  Tim::regs.*Ch::cc::reg = 0;
 }
 
 } // namespace detail
@@ -82,7 +82,7 @@ public:
   using counter_type = Tim::counter_type;
   static constexpr std::size_t LegCount = 2;
 private:
-  static inline registers& reg = instance::reg;
+  static inline registers& regs = instance::regs;
 
   static constexpr nvic::irq_number const update_irqn_ = instance::update_irqn;
 
@@ -123,7 +123,7 @@ public:
     instance::enable_clock();
 
     detail::configure_psfb_timebase(
-        reg,
+        regs,
         instance::template clock_frequency<emb::units::hz_f32>(),
         cfg.pwm);
 
@@ -133,7 +133,7 @@ public:
                                                instance::gpio_altfunc));
     }
     detail::configure_bdt(
-        reg,
+        regs,
         instance::template clock_frequency<emb::units::hz_f32>(),
         cfg.pwm.deadtime,
         cfg.pwm.clkdiv,
@@ -146,16 +146,16 @@ public:
 
     // Trigger output
     if (cfg.pwm.trgo) {
-      emb::mmio::read(reg.CTRL2)
+      emb::mmio::read(regs.CTRL2)
           .modify({emb::mmio::unchecked, TMR_CTRL2_MMSEL, *cfg.pwm.trgo})
           .write();
     }
 
     // Interrupt configuration
-    emb::mmio::read(reg.DIEN).set(TMR_DIEN_UIEN).write();
+    emb::mmio::read(regs.DIEN).set(TMR_DIEN_UIEN).write();
     set_irq_priority(update_irqn_, cfg.pwm.update_irq_priority);
     if (bk_pin_) {
-      emb::mmio::read(reg.DIEN).set(TMR_DIEN_BRKIEN).write();
+      emb::mmio::read(regs.DIEN).set(TMR_DIEN_BRKIEN).write();
       set_irq_priority(break_irqn_, cfg.pwm.break_irq_priority);
     }
   }
@@ -189,7 +189,7 @@ public:
   {
     assert(freq >= min_freq_);
     assert(freq <= max_freq_);
-    reg.AUTORLD = std::uint32_t(timebase_freq_ / (2 * freq)) - 1;
+    regs.AUTORLD = std::uint32_t(timebase_freq_ / (2 * freq)) - 1;
     set_overlap(overlap_);
     period_ = 1.f / freq;
   }
@@ -205,16 +205,16 @@ public:
     }
 
     overlap_ = emb::unsigned_pu_f32{0};
-    auto arr_v = reg.AUTORLD;
-    reg.CC1 = max_ccr_v(arr_v);
-    reg.CC2 = max_ccr_v(arr_v);
+    auto arr_v = regs.AUTORLD;
+    regs.CC1 = max_ccr_v(arr_v);
+    regs.CC2 = max_ccr_v(arr_v);
 
     enable_counter<instance>();
   }
 
   bool outputs_enabled() const
   {
-    return emb::mmio::test(reg.BDT, TMR_BDT_MOEN);
+    return emb::mmio::test(regs.BDT, TMR_BDT_MOEN);
   }
 
   bool break_input_asserted() const
@@ -223,7 +223,7 @@ public:
       return false;
     }
     return std::uint32_t(std::to_underlying(bk_pin_->read_level()))
-        == emb::mmio::read(reg.BDT, TMR_BDT_BRKPOL);
+        == emb::mmio::read(regs.BDT, TMR_BDT_BRKPOL);
   }
 
   void enable_break_interrupt()
@@ -243,7 +243,7 @@ public:
     // Do not let the ISR acknowledge a break between the check and MOEN.
     nvic::irq_guard guard;
     if (!break_input_asserted() && !break_flag<instance>()) {
-      emb::mmio::read(reg.BDT).set(TMR_BDT_MOEN).write();
+      emb::mmio::read(regs.BDT).set(TMR_BDT_MOEN).write();
       // Interrupt masking does not prevent the timer from latching a pulse.
       if (!break_flag<instance>()) return true;
     }
@@ -253,20 +253,20 @@ public:
 
   void disable_outputs()
   {
-    emb::mmio::read(reg.BDT).clear(TMR_BDT_MOEN).write();
+    emb::mmio::read(regs.BDT).clear(TMR_BDT_MOEN).write();
   }
 
   void set_overlap(emb::unsigned_pu_f32 overlap)
   {
-    auto arr_v = reg.AUTORLD;
+    auto arr_v = regs.AUTORLD;
     auto mn = min_ccr_v();
     auto mx = max_ccr_v(arr_v);
 
     auto ccr2_v =
         std::clamp(mx - counter_type(overlap.value() * float(mx - mn)), mn, mx);
 
-    reg.CC1 = mx;
-    reg.CC2 = ccr2_v;
+    regs.CC1 = mx;
+    regs.CC2 = ccr2_v;
     overlap_ = overlap;
   }
 private:

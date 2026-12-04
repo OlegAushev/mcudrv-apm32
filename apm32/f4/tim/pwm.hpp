@@ -50,7 +50,8 @@ struct leg_outputs {
   leg_outputs(leg_config const& cfg, std::uint32_t altfunc)
       : hi(make_output_gpio_config(cfg.hi, altfunc)),
         lo(make_output_gpio_config(cfg.lo, altfunc))
-  {}
+  {
+  }
 };
 
 [[nodiscard]] constexpr gpio::alternate_pin_config
@@ -85,7 +86,7 @@ get_deadtime_setup(emb::units::hz_f32 clk_freq,
   return std::uint8_t(((ticks + 15u) / 16u - 32u) | 0xE0u);
 }
 
-void configure_bdt(registers& reg,
+void configure_bdt(registers& regs,
                    emb::units::hz_f32 clk_freq,
                    emb::chrono::nanoseconds_i32 const& deadtime,
                    clock_division clkdiv,

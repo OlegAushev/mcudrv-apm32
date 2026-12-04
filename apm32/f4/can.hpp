@@ -23,7 +23,7 @@ using irq_handler = emb::delegate<void(void)>;
 inline constexpr std::size_t count = 2;
 
 struct can1 {
-  static inline registers& reg = *CAN1;
+  static inline registers& regs = *CAN1;
 
   static constexpr nvic::irq_number rx0_irqn = CAN1_RX0_IRQn;
   static constexpr nvic::irq_number rx1_irqn = CAN1_RX1_IRQn;
@@ -46,7 +46,7 @@ struct can1 {
 };
 
 struct can2 {
-  static inline registers& reg = *CAN2;
+  static inline registers& regs = *CAN2;
 
   static constexpr nvic::irq_number rx0_irqn = CAN2_RX0_IRQn;
   static constexpr nvic::irq_number rx1_irqn = CAN2_RX1_IRQn;
@@ -71,7 +71,11 @@ struct can2 {
 template<typename T>
 concept can_instance = emb::same_as_any<T, can1, can2>;
 
-enum class error { timeout, overflow, unknown };
+enum class error {
+  timeout,
+  overflow,
+  unknown
+};
 
 struct rx_pin_config {
   gpio::port port;
@@ -90,6 +94,9 @@ enum class mode : std::uint32_t {
   silent_loopback = 0b11,
 };
 
-enum class rx_fifo : std::uint32_t { _0, _1 };
+enum class rx_fifo : std::uint32_t {
+  _0,
+  _1
+};
 
 } // namespace apm32::f4::can
