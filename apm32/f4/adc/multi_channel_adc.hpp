@@ -192,30 +192,6 @@ public:
     adc::start_regular<instance>();
   }
 
-  template<unsigned Channel>
-    requires(1 <= Channel && Channel <= injected_count)
-  [[nodiscard]] std::uint16_t injected_result() const
-  {
-    if constexpr (Channel == 1)
-      return static_cast<std::uint16_t>(regs.INJDATA1);
-    else if constexpr (Channel == 2)
-      return static_cast<std::uint16_t>(regs.INJDATA2);
-    else if constexpr (Channel == 3)
-      return static_cast<std::uint16_t>(regs.INJDATA3);
-    else if constexpr (Channel == 4)
-      return static_cast<std::uint16_t>(regs.INJDATA4);
-  }
-
-  template<unsigned Rank>
-    requires(1 <= Rank && Rank <= regular_count && dma_enabled)
-  [[nodiscard]] std::uint16_t regular_result() const
-  {
-    // DMA writes the buffer concurrently: read the slot through a volatile
-    // reference so the load is not cached or elided
-    auto const volatile& slot = dma_stream_.data().data[Rank - 1];
-    return slot;
-  }
-
   template<adc_channel Channel>
     requires(Channel::ranks.size() == 1)
   [[nodiscard]] std::uint16_t read(Channel) const
@@ -233,35 +209,31 @@ public:
     });
     return static_cast<std::uint16_t>((sum + n / 2) / n);
   }
-
-  template<adc_channel... Cs>
-    requires(sizeof...(Cs) > 0)
-  [[nodiscard]] std::array<std::uint16_t, sizeof...(Cs)>
-  read_frame(Cs... chs) const
-  {
-    return {read(chs)...};
-  }
-
-  template<adc_channel... Cs>
-  [[nodiscard]] auto read_frame(emb::typelist<Cs...>) const
-  {
-    return read_frame(Cs{}...);
-  }
-
-  template<adc_channel... Cs>
-    requires(sizeof...(Cs) > 0)
-  [[nodiscard]] std::array<std::uint16_t, sizeof...(Cs)>
-  oversample_frame(Cs... chs) const
-  {
-    return {oversample(chs)...};
-  }
-
-  template<adc_channel... Cs>
-  [[nodiscard]] auto oversample_frame(emb::typelist<Cs...>) const
-  {
-    return oversample_frame(Cs{}...);
-  }
 private:
+  template<unsigned Rank>
+    requires(1 <= Rank && Rank <= injected_count)
+  [[nodiscard]] std::uint16_t injected_result() const
+  {
+    if constexpr (Rank == 1)
+      return static_cast<std::uint16_t>(regs.INJDATA1);
+    else if constexpr (Rank == 2)
+      return static_cast<std::uint16_t>(regs.INJDATA2);
+    else if constexpr (Rank == 3)
+      return static_cast<std::uint16_t>(regs.INJDATA3);
+    else if constexpr (Rank == 4)
+      return static_cast<std::uint16_t>(regs.INJDATA4);
+  }
+
+  template<unsigned Rank>
+    requires(1 <= Rank && Rank <= regular_count && dma_enabled)
+  [[nodiscard]] std::uint16_t regular_result() const
+  {
+    // DMA writes the buffer concurrently: read the slot through a volatile
+    // reference so the load is not cached or elided
+    auto const volatile& slot = dma_stream_.data().data[Rank - 1];
+    return slot;
+  }
+
   template<adc_channel Channel, unsigned Rank>
   [[nodiscard]] std::uint16_t result() const
   {

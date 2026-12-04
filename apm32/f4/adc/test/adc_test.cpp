@@ -161,22 +161,12 @@ static_assert(to_cycles(sampletime::cycles_480) == 480);
   adc_2.start_injected();
   adc_2.start_regular();
 
-  [[maybe_unused]] auto res1 = adc_1.injected_result<1>();
-  [[maybe_unused]] auto res2 = adc_2.injected_result<1>();
-
   // channel-level layer: read/oversample dispatch on the channel kind and
   // check the channel belongs to this ADC's sequence
   [[maybe_unused]] auto reg = adc_1.read(adc1_reg1{});
   [[maybe_unused]] auto inj = adc_1.read(adc1_inj1{});
   [[maybe_unused]] auto ovs = adc_1.oversample(adc1_reg34{});
-  [[maybe_unused]] auto frame = adc_1.read_frame(adc1_reg1{}, adc1_reg2{});
-  [[maybe_unused]] auto frame_tl =
-      adc_1.read_frame(emb::typelist<adc1_reg1, adc1_reg2>{});
-  // mixed frame; a single-slot channel oversamples to its plain read
-  [[maybe_unused]] auto ovs_frame =
-      adc_1.oversample_frame(adc1_reg34{}, adc1_inj1{});
-  [[maybe_unused]] auto ovs_frame_tl =
-      adc_1.oversample_frame(emb::typelist<adc1_reg34, adc1_inj1>{});
+  [[maybe_unused]] auto ovs_inj = adc_1.oversample(adc1_inj1{});
   // injected read works without DMA too
   [[maybe_unused]] auto inj2 = adc_2.read(adc2_inj1{});
 
