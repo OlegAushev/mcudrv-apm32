@@ -18,6 +18,11 @@ struct output_pin_config {
   gpio::pin pin;
 };
 
+struct leg_config {
+  output_pin_config hi;
+  output_pin_config lo;
+};
+
 struct break_pin_config {
   gpio::port port;
   gpio::pin pin;
@@ -27,28 +32,37 @@ struct break_pin_config {
 
 namespace detail {
 
-template<advanced_timer Tim>
-[[nodiscard]] gpio::alternate_pin_config
-make_output_gpio_config(output_pin_config const& pin)
+[[nodiscard]] constexpr gpio::alternate_pin_config
+make_output_gpio_config(output_pin_config const& pin, std::uint32_t altfunc)
 {
   return gpio::alternate_pin_config{.port = pin.port,
                                     .pin = pin.pin,
                                     .pull = gpio::pull::none,
                                     .output_type = gpio::output_type::pushpull,
                                     .speed = gpio::speed::medium,
-                                    .altfunc = Tim::gpio_altfunc};
+                                    .altfunc = altfunc};
 }
 
-template<advanced_timer Tim>
-[[nodiscard]] gpio::alternate_pin_config
-make_break_input_gpio_config(break_pin_config const& bk_pin)
+struct leg_outputs {
+  gpio::alternate_pin hi;
+  gpio::alternate_pin lo;
+
+  leg_outputs(leg_config const& cfg, std::uint32_t altfunc)
+      : hi(make_output_gpio_config(cfg.hi, altfunc)),
+        lo(make_output_gpio_config(cfg.lo, altfunc))
+  {}
+};
+
+[[nodiscard]] constexpr gpio::alternate_pin_config
+make_break_input_gpio_config(break_pin_config const& bk_pin,
+                             std::uint32_t altfunc)
 {
   return gpio::alternate_pin_config{.port = bk_pin.port,
                                     .pin = bk_pin.pin,
                                     .pull = bk_pin.pull,
                                     .output_type = gpio::output_type::pushpull,
                                     .speed = gpio::speed::low,
-                                    .altfunc = Tim::gpio_altfunc};
+                                    .altfunc = altfunc};
 }
 
 constexpr std::uint8_t

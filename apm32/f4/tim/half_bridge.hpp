@@ -35,8 +35,7 @@ struct half_bridge_pwm_config {
 template<std::size_t LegCount = 1>
 struct half_bridge_config {
   half_bridge_pwm_config pwm;
-  std::array<output_pin_config, LegCount> hi_pins;
-  std::array<output_pin_config, LegCount> lo_pins;
+  std::array<leg_config, LegCount> legs;
   std::optional<break_pin_config> bk_pin;
 };
 
@@ -95,8 +94,7 @@ private:
   emb::units::sec_f32 period_;
   emb::units::sec_f32 deadtime_;
 
-  std::array<std::optional<gpio::alternate_pin>, LegCount> hi_pins_;
-  std::array<std::optional<gpio::alternate_pin>, LegCount> lo_pins_;
+  std::array<std::optional<detail::leg_outputs>, LegCount> outputs_;
   std::optional<gpio::alternate_pin> bk_pin_;
 public:
   half_bridge(half_bridge const&) = delete;
@@ -131,8 +129,8 @@ public:
     period_ = 2.f * static_cast<float>(reg.AUTORLD) / timebase_freq_;
 
     if (conf.bk_pin.has_value()) {
-      bk_pin_.emplace(
-          detail::make_break_input_gpio_config<instance>(conf.bk_pin.value()));
+      bk_pin_.emplace(detail::make_break_input_gpio_config(
+          *conf.bk_pin, instance::gpio_altfunc));
     }
     detail::configure_bdt(
         reg,
@@ -143,10 +141,7 @@ public:
 
     emb::unroll<LegCount>([&]<std::size_t I>() {
       detail::configure_half_bridge_channel<instance, tim::channel_at<I>>();
-      hi_pins_[I].emplace(
-          detail::make_output_gpio_config<instance>(conf.hi_pins[I]));
-      lo_pins_[I].emplace(
-          detail::make_output_gpio_config<instance>(conf.lo_pins[I]));
+      outputs_[I].emplace(conf.legs[I], instance::gpio_altfunc);
     });
 
     // Trigger output

@@ -36,18 +36,11 @@ struct psfb2_config {
   emb::chrono::nanoseconds_i32 deadtime;
   tim::clock_division clock_division;
   std::optional<std::uint16_t> prescaler;
-  std::array<output_pin_config, 2> hi_pins;
-  std::array<output_pin_config, 2> lo_pins;
+  std::array<leg_config, 2> legs; // TIM1 CH2/CH2N, then TIM8 CH1/CH1N
   std::array<std::optional<break_pin_config>, 2> bk_pins;
   nvic::irq_priority update_irq_priority;
   nvic::irq_priority break_irq_priority;
 };
-
-namespace detail {
-
-void configure_psfb2_channels();
-
-} // namespace detail
 
 class psfb2 {
 public:
@@ -66,9 +59,10 @@ private:
   psfb2_leading_leg leading_leg_;
   std::uint32_t half_period_ticks_;
 
-  std::array<std::optional<gpio::alternate_pin>, 2> hi_;
-  std::array<std::optional<gpio::alternate_pin>, 2> lo_;
-  std::array<std::optional<gpio::alternate_pin>, 2> bk_;
+  std::optional<detail::leg_outputs> master_out_;
+  std::optional<detail::leg_outputs> slave_out_;
+  std::optional<gpio::alternate_pin> master_bkin_;
+  std::optional<gpio::alternate_pin> slave_bkin_;
 public:
   psfb2(psfb2 const&) = delete;
   psfb2& operator=(psfb2 const&) = delete;
@@ -122,45 +116,43 @@ public:
     emb::mmio::read(slave::reg.CTRL1).set(TMR_CTRL1_ARPEN).write();
 
     if (cfg.bk_pins[0].has_value()) {
-      bk_[0].emplace(
-          detail::make_break_input_gpio_config<master>(cfg.bk_pins[0].value()));
+      master_bkin_.emplace(
+          detail::make_break_input_gpio_config(*cfg.bk_pins[0],
+                                               master::gpio_altfunc));
     }
     if (cfg.bk_pins[1].has_value()) {
-      bk_[1].emplace(
-          detail::make_break_input_gpio_config<slave>(cfg.bk_pins[1].value()));
+      slave_bkin_.emplace(
+          detail::make_break_input_gpio_config(*cfg.bk_pins[1],
+                                               slave::gpio_altfunc));
     }
 
-    detail::configure_bdt(
-        master::reg,
-        master::clock_frequency<emb::units::hz_f32>(),
-        cfg.deadtime,
-        cfg.clock_division,
-        cfg.bk_pins[0]);
+    detail::configure_bdt(master::reg,
+                          master::clock_frequency<emb::units::hz_f32>(),
+                          cfg.deadtime,
+                          cfg.clock_division,
+                          cfg.bk_pins[0]);
 
-    detail::configure_bdt(
-        slave::reg,
-        slave::clock_frequency<emb::units::hz_f32>(),
-        cfg.deadtime,
-        cfg.clock_division,
-        cfg.bk_pins[1]);
+    detail::configure_bdt(slave::reg,
+                          slave::clock_frequency<emb::units::hz_f32>(),
+                          cfg.deadtime,
+                          cfg.clock_division,
+                          cfg.bk_pins[1]);
 
     configure_channels(cfg.leading_leg, half_period_ticks_);
     master::reg.CEG = TMR_CEG_UEG;
     slave::reg.CEG = TMR_CEG_UEG;
 
-    hi_[0].emplace(detail::make_output_gpio_config<master>(cfg.hi_pins[0]));
-    hi_[1].emplace(detail::make_output_gpio_config<slave>(cfg.hi_pins[1]));
-    lo_[0].emplace(detail::make_output_gpio_config<master>(cfg.lo_pins[0]));
-    lo_[1].emplace(detail::make_output_gpio_config<slave>(cfg.lo_pins[1]));
+    master_out_.emplace(cfg.legs[0], master::gpio_altfunc);
+    slave_out_.emplace(cfg.legs[1], slave::gpio_altfunc);
 
     // Interrupt configuration
     emb::mmio::read(master::reg.DIEN).set(TMR_DIEN_UIEN).write();
     set_irq_priority(update_irqn_, cfg.update_irq_priority);
-    if (bk_[0]) {
+    if (master_bkin_) {
       emb::mmio::read(master::reg.DIEN).set(TMR_DIEN_BRKIEN).write();
       set_irq_priority(master_break_irqn_, cfg.break_irq_priority);
     }
-    if (bk_[1]) {
+    if (slave_bkin_) {
       emb::mmio::read(slave::reg.DIEN).set(TMR_DIEN_BRKIEN).write();
       set_irq_priority(slave_break_irqn_, cfg.break_irq_priority);
     }
@@ -189,8 +181,8 @@ public:
     nvic::enable_irq(update_irqn_);
 
     // Leave any break latched before startup for the handler.
-    if (bk_[0]) nvic::enable_irq(master_break_irqn_);
-    if (bk_[1]) nvic::enable_irq(slave_break_irqn_);
+    if (master_bkin_) nvic::enable_irq(master_break_irqn_);
+    if (slave_bkin_) nvic::enable_irq(slave_break_irqn_);
 
     set_overlap(emb::unsigned_pu_f32{0});
 
@@ -213,20 +205,22 @@ public:
   bool break_input_asserted() const
   {
     bool const master_asserted =
-        bk_[0] ? std::uint32_t(std::to_underlying(bk_[0]->read_level()))
-                     == emb::mmio::read(master::reg.BDT, TMR_BDT_BRKPOL)
-               : false;
+        master_bkin_
+            ? std::uint32_t(std::to_underlying(master_bkin_->read_level()))
+                  == emb::mmio::read(master::reg.BDT, TMR_BDT_BRKPOL)
+            : false;
     bool const slave_asserted =
-        bk_[1] ? std::uint32_t(std::to_underlying(bk_[1]->read_level()))
-                     == emb::mmio::read(slave::reg.BDT, TMR_BDT_BRKPOL)
-               : false;
+        slave_bkin_
+            ? std::uint32_t(std::to_underlying(slave_bkin_->read_level()))
+                  == emb::mmio::read(slave::reg.BDT, TMR_BDT_BRKPOL)
+            : false;
     return master_asserted || slave_asserted;
   }
 
   void enable_break_interrupt()
   {
-    if (bk_[0]) tim::enable_break_interrupt<master>();
-    if (bk_[1]) tim::enable_break_interrupt<slave>();
+    if (master_bkin_) tim::enable_break_interrupt<master>();
+    if (slave_bkin_) tim::enable_break_interrupt<slave>();
   }
 
   void disable_break_interrupt()
@@ -271,9 +265,8 @@ private:
   {
     auto const shift = static_cast<std::uint32_t>(
         overlap.value() * float(half_period_ticks_) + 0.5f);
-    return leading_leg_ == psfb2_leading_leg::a
-         ? shift
-         : half_period_ticks_ - shift;
+    return leading_leg_ == psfb2_leading_leg::a ? shift
+                                                : half_period_ticks_ - shift;
   }
 
   static void configure_channels(psfb2_leading_leg leading_leg,
@@ -305,8 +298,7 @@ private:
   }
 
   template<advanced_timer Tim, timer_channel Ch>
-  static void configure_output_channel(oc_mode mode,
-                                       uint32_t half_period_ticks)
+  static void configure_output_channel(oc_mode mode, uint32_t half_period_ticks)
   {
     emb::mmio::read(Tim::reg.*Ch::ccmode::reg)
         .set(Ch::ccmode::oc_preload_enable)

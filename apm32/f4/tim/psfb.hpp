@@ -34,8 +34,7 @@ struct psfb_pwm_config {
 
 struct psfb_config {
   psfb_pwm_config pwm;
-  std::array<output_pin_config, 2> hi_pins;
-  std::array<output_pin_config, 2> lo_pins;
+  std::array<leg_config, 2> legs; // CH1/CH1N, then CH2/CH2N
   std::optional<break_pin_config> bk_pin;
 };
 
@@ -97,8 +96,7 @@ private:
   emb::units::sec_f32 deadtime_;
   emb::unsigned_pu_f32 overlap_{0};
 
-  std::array<std::optional<gpio::alternate_pin>, LegCount> hi_pins_;
-  std::array<std::optional<gpio::alternate_pin>, LegCount> lo_pins_;
+  std::array<std::optional<detail::leg_outputs>, LegCount> outputs_;
   std::optional<gpio::alternate_pin> bk_pin_;
 public:
   psfb(psfb const&) = delete;
@@ -131,7 +129,8 @@ public:
 
     if (cfg.bk_pin.has_value()) {
       bk_pin_.emplace(
-          detail::make_break_input_gpio_config<instance>(cfg.bk_pin.value()));
+          detail::make_break_input_gpio_config(*cfg.bk_pin,
+                                               instance::gpio_altfunc));
     }
     detail::configure_bdt(
         reg,
@@ -142,10 +141,7 @@ public:
 
     emb::unroll<LegCount>([&]<std::size_t I>() {
       detail::configure_psfb_channel<instance, tim::channel_at<I>>();
-      hi_pins_[I].emplace(
-          detail::make_output_gpio_config<instance>(cfg.hi_pins[I]));
-      lo_pins_[I].emplace(
-          detail::make_output_gpio_config<instance>(cfg.lo_pins[I]));
+      outputs_[I].emplace(cfg.legs[I], instance::gpio_altfunc);
     });
 
     // Trigger output
