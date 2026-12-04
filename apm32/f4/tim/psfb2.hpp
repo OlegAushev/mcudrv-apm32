@@ -198,10 +198,16 @@ public:
     enable_counter<master>();
   }
 
-  bool outputs_enabled() const
+  bool any_leg_enabled() const
   {
     return emb::mmio::test(master::reg.BDT, TMR_BDT_MOEN)
         || emb::mmio::test(slave::reg.BDT, TMR_BDT_MOEN);
+  }
+
+  bool both_legs_enabled() const
+  {
+    return emb::mmio::test(master::reg.BDT, TMR_BDT_MOEN)
+        && emb::mmio::test(slave::reg.BDT, TMR_BDT_MOEN);
   }
 
   bool break_input_asserted() const
