@@ -200,7 +200,7 @@ public:
   }
 
   template<adc_channel Channel>
-  [[nodiscard]] std::uint16_t oversample(Channel) const
+  [[nodiscard]] std::uint16_t read_average(Channel) const
   {
     constexpr std::size_t n = Channel::ranks.size();
     std::uint32_t sum = 0;

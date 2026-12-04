@@ -114,7 +114,7 @@ using adc1_reg1 =
     channel<adc123_in1, sampletime::cycles_3, regular_rank_sequence<1>>;
 using adc1_reg2 =
     channel<adc123_in2, sampletime::cycles_3, regular_rank_sequence<2>>;
-// two-slot channel: ranks 3 and 4 oversample one input
+// two-slot channel: ranks 3 and 4 sample the same input
 using adc1_reg34 =
     channel<adc123_in3, sampletime::cycles_3, regular_rank_sequence<3, 4>>;
 
@@ -161,12 +161,12 @@ static_assert(to_cycles(sampletime::cycles_480) == 480);
   adc_2.start_injected();
   adc_2.start_regular();
 
-  // channel-level layer: read/oversample dispatch on the channel kind and
+  // channel-level layer: read/read_average dispatch on the channel kind and
   // check the channel belongs to this ADC's sequence
   [[maybe_unused]] auto reg = adc_1.read(adc1_reg1{});
   [[maybe_unused]] auto inj = adc_1.read(adc1_inj1{});
-  [[maybe_unused]] auto ovs = adc_1.oversample(adc1_reg34{});
-  [[maybe_unused]] auto ovs_inj = adc_1.oversample(adc1_inj1{});
+  [[maybe_unused]] auto reg_average = adc_1.read_average(adc1_reg34{});
+  [[maybe_unused]] auto inj_average = adc_1.read_average(adc1_inj1{});
   // injected read works without DMA too
   [[maybe_unused]] auto inj2 = adc_2.read(adc2_inj1{});
 
