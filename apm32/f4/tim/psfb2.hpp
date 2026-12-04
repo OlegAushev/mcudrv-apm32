@@ -13,8 +13,10 @@
 #include <emb/mmio.hpp>
 #include <emb/units.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -40,6 +42,8 @@ struct psfb2_config {
   std::array<std::optional<break_pin_config>, 2> bk_pins;
   nvic::irq_priority update_irq_priority;
   nvic::irq_priority break_irq_priority;
+  // Phase of the TIM1_CC4 rising edge in master periods (0 to 1).
+  std::optional<float> trigger_phase{};
 };
 
 class psfb2 {
@@ -139,6 +143,10 @@ public:
                           cfg.bk_pins[1]);
 
     configure_channels(cfg.leading_leg, half_period_ticks_);
+    if (cfg.trigger_phase.has_value()) {
+      if (std::isnan(*cfg.trigger_phase)) emb::panic();
+      configure_adc_trigger(emb::unsigned_pu_f32{*cfg.trigger_phase});
+    }
     master::regs.CEG = TMR_CEG_UEG;
     slave::regs.CEG = TMR_CEG_UEG;
 
@@ -171,6 +179,35 @@ public:
   emb::units::sec_f32 deadtime() const
   {
     return deadtime_;
+  }
+
+  // Call before start_timer(). With TIM1 outputs enabled, CH4 supplies a
+  // rising edge for the injected ADC trigger TIM1_CC4 once per master period.
+  // Phase is measured from counter rollover, independently of the leg overlap.
+  void configure_adc_trigger(emb::unsigned_pu_f32 phase)
+  {
+    assert(!emb::mmio::test(master::regs.CTRL1, TMR_CTRL1_CNTEN));
+
+    auto const period_ticks = 2u * half_period_ticks_;
+    auto const tick = static_cast<std::uint32_t>(
+        phase.value() * static_cast<float>(period_ticks) + 0.5f);
+
+    emb::mmio::read(master::regs.CCEN)
+        .clear(channel4::ccen_output_enable)
+        .write();
+    emb::mmio::read(master::regs.CCM2)
+        .clear(TMR_CCM2_CC4SEL | channel4::ccm_oc_preload_enable)
+        .modify({channel4::ccm_oc_mode_mask, oc_mode::pwm2})
+        .write();
+    // PWM2 needs both a low and a high tick to produce a rising edge.
+    master::regs.CC4 = std::clamp<std::uint32_t>(tick, 1u, period_ticks - 1u);
+    emb::mmio::read(master::regs.CTRL2)
+        .clear(channel4::ctrl2_output_idle_state)
+        .write();
+    emb::mmio::read(master::regs.CCEN)
+        .clear(channel4::ccen_output_polarity)
+        .set(channel4::ccen_output_enable)
+        .write();
   }
 
   void start_timer()
