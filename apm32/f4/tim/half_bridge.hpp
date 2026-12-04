@@ -49,24 +49,21 @@ template<advanced_timer Tim, timer_channel Ch>
   requires(!std::same_as<Ch, channel4>)
 void configure_half_bridge_channel()
 {
-  emb::mmio::read(Tim::regs.*Ch::ccmode::reg)
-      .set(Ch::ccmode::oc_preload_enable)
-      .modify({Ch::ccmode::oc_mode_mask, oc_mode::pwm1})
+  emb::mmio::read(Tim::regs.*Ch::ccm_reg)
+      .set(Ch::ccm_oc_preload_enable)
+      .modify({Ch::ccm_oc_mode_mask, oc_mode::pwm1})
       .write();
 
   emb::mmio::read(Tim::regs.CCEN)
-      .set(Ch::ccenable::output_enable
-           | Ch::ccenable::complementary_output_enable)
-      .clear(Ch::ccenable::output_polarity
-             | Ch::ccenable::complementary_output_polarity)
+      .set(Ch::ccen_output_enable | Ch::ccen_output_n_enable)
+      .clear(Ch::ccen_output_polarity | Ch::ccen_output_n_polarity)
       .write();
 
   emb::mmio::read(Tim::regs.CTRL2)
-      .clear(Ch::control2::output_idle_state
-             | Ch::control2::complementary_output_idle_state)
+      .clear(Ch::ctrl2_output_idle_state | Ch::ctrl2_output_n_idle_state)
       .write();
 
-  Tim::regs.*Ch::cc::reg = 0;
+  Tim::regs.*Ch::cc_reg = 0;
 }
 
 } // namespace detail

@@ -272,14 +272,14 @@ private:
   static void configure_channels(psfb2_leading_leg leading_leg,
                                  uint32_t half_period_ticks)
   {
-    emb::mmio::read(master::regs.*channel1::ccmode::reg)
-        .set(channel1::ccmode::oc_preload_enable)
-        .modify({channel1::ccmode::oc_mode_mask, oc_mode::frozen})
+    emb::mmio::read(master::regs.*channel1::ccm_reg)
+        .set(channel1::ccm_oc_preload_enable)
+        .modify({channel1::ccm_oc_mode_mask, oc_mode::frozen})
         .write();
 
     bool const leading_a = leading_leg == psfb2_leading_leg::a;
 
-    master::regs.*channel1::cc::reg = leading_a ? 0 : half_period_ticks;
+    master::regs.*channel1::cc_reg = leading_a ? 0 : half_period_ticks;
 
     configure_output_channel<master, channel2>(oc_mode::pwm1,
                                                half_period_ticks);
@@ -300,24 +300,21 @@ private:
   template<advanced_timer Tim, timer_channel Ch>
   static void configure_output_channel(oc_mode mode, uint32_t half_period_ticks)
   {
-    emb::mmio::read(Tim::regs.*Ch::ccmode::reg)
-        .set(Ch::ccmode::oc_preload_enable)
-        .modify({emb::mmio::unchecked, Ch::ccmode::oc_mode_mask, mode})
+    emb::mmio::read(Tim::regs.*Ch::ccm_reg)
+        .set(Ch::ccm_oc_preload_enable)
+        .modify({emb::mmio::unchecked, Ch::ccm_oc_mode_mask, mode})
         .write();
 
     emb::mmio::read(Tim::regs.CCEN)
-        .set(Ch::ccenable::output_enable
-             | Ch::ccenable::complementary_output_enable)
-        .clear(Ch::ccenable::output_polarity
-               | Ch::ccenable::complementary_output_polarity)
+        .set(Ch::ccen_output_enable | Ch::ccen_output_n_enable)
+        .clear(Ch::ccen_output_polarity | Ch::ccen_output_n_polarity)
         .write();
 
     emb::mmio::read(Tim::regs.CTRL2)
-        .clear(Ch::control2::output_idle_state
-               | Ch::control2::complementary_output_idle_state)
+        .clear(Ch::ctrl2_output_idle_state | Ch::ctrl2_output_n_idle_state)
         .write();
 
-    Tim::regs.*Ch::cc::reg = half_period_ticks;
+    Tim::regs.*Ch::cc_reg = half_period_ticks;
   }
 };
 

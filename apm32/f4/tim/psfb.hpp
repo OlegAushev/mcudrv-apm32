@@ -49,28 +49,25 @@ template<advanced_timer Tim, timer_channel Ch>
 void configure_psfb_channel()
 {
   // Force the output inactive before switching to toggle mode.
-  auto& ccm = Tim::regs.*Ch::ccmode::reg;
+  auto& ccm = Tim::regs.*Ch::ccm_reg;
   emb::mmio::read(ccm)
-      .set(Ch::ccmode::oc_preload_enable)
-      .modify({Ch::ccmode::oc_mode_mask, oc_mode::force_inactive})
+      .set(Ch::ccm_oc_preload_enable)
+      .modify({Ch::ccm_oc_mode_mask, oc_mode::force_inactive})
       .write();
   emb::mmio::read(ccm)
-      .modify({Ch::ccmode::oc_mode_mask, oc_mode::toggle})
+      .modify({Ch::ccm_oc_mode_mask, oc_mode::toggle})
       .write();
 
   emb::mmio::read(Tim::regs.CCEN)
-      .set(Ch::ccenable::output_enable
-           | Ch::ccenable::complementary_output_enable)
-      .clear(Ch::ccenable::output_polarity
-             | Ch::ccenable::complementary_output_polarity)
+      .set(Ch::ccen_output_enable | Ch::ccen_output_n_enable)
+      .clear(Ch::ccen_output_polarity | Ch::ccen_output_n_polarity)
       .write();
 
   emb::mmio::read(Tim::regs.CTRL2)
-      .clear(Ch::control2::output_idle_state
-             | Ch::control2::complementary_output_idle_state)
+      .clear(Ch::ctrl2_output_idle_state | Ch::ctrl2_output_n_idle_state)
       .write();
 
-  Tim::regs.*Ch::cc::reg = 0;
+  Tim::regs.*Ch::cc_reg = 0;
 }
 
 } // namespace detail
