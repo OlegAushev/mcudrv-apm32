@@ -1,11 +1,11 @@
 #pragma once
 
-#include <apm32/f4/tim.hpp>
-#include <apm32/f4/tim/channels.hpp>
-#include <apm32/f4/tim/pwm.hpp>
+#include <apm32/f4/pwm.hpp>
 
 #include <apm32/f4/gpio/alternate_pin.hpp>
 #include <apm32/f4/nvic.hpp>
+#include <apm32/f4/tim.hpp>
+#include <apm32/f4/tim/channels.hpp>
 
 #include <emb/chrono.hpp>
 #include <emb/math.hpp>
@@ -20,16 +20,16 @@
 #include <optional>
 #include <utility>
 
-namespace apm32::f4::tim::pwm {
+namespace apm32::f4::pwm {
 
 struct psfb_pwm_config {
   emb::units::hz_f32 frequency;
   emb::chrono::nanoseconds_i32 deadtime;
-  clock_division clkdiv;
+  tim::clock_division clkdiv;
   std::optional<std::uint16_t> prescaler;
   nvic::irq_priority update_irq_priority;
   nvic::irq_priority break_irq_priority;
-  std::optional<trigger_output> trgo;
+  std::optional<tim::trigger_output> trgo;
 };
 
 struct psfb_config {
@@ -40,22 +40,22 @@ struct psfb_config {
 
 namespace detail {
 
-void configure_psfb_timebase(registers& regs,
+void configure_psfb_timebase(tim::registers& regs,
                              emb::units::hz_f32 clk_freq,
                              psfb_pwm_config const& conf);
 
-template<advanced_timer Tim, timer_channel Ch>
-  requires(emb::same_as_any<Ch, channel1, channel2>)
+template<tim::advanced_timer Tim, tim::timer_channel Ch>
+  requires(emb::same_as_any<Ch, tim::channel1, tim::channel2>)
 void configure_psfb_channel()
 {
   // Force the output inactive before switching to toggle mode.
   auto& ccm = Tim::regs.*Ch::ccm_reg;
   emb::mmio::read(ccm)
       .set(Ch::ccm_oc_preload_enable)
-      .modify({Ch::ccm_oc_mode_mask, oc_mode::force_inactive})
+      .modify({Ch::ccm_oc_mode_mask, tim::oc_mode::force_inactive})
       .write();
   emb::mmio::read(ccm)
-      .modify({Ch::ccm_oc_mode_mask, oc_mode::toggle})
+      .modify({Ch::ccm_oc_mode_mask, tim::oc_mode::toggle})
       .write();
 
   emb::mmio::read(Tim::regs.CCEN)
@@ -72,14 +72,14 @@ void configure_psfb_channel()
 
 } // namespace detail
 
-template<advanced_timer Tim>
+template<tim::advanced_timer Tim>
 class psfb {
 public:
   using instance = Tim;
   using counter_type = Tim::counter_type;
   static constexpr std::size_t LegCount = 2;
 private:
-  static inline registers& regs = instance::regs;
+  static inline tim::registers& regs = instance::regs;
 
   static constexpr nvic::irq_number const update_irqn_ = instance::update_irqn;
 
@@ -108,7 +108,8 @@ public:
 
     if (!cfg.pwm.prescaler.has_value()) {
       cfg.pwm.prescaler =
-          calculate_prescaler<instance>(cfg.pwm.frequency, counter_mode::up);
+          tim::calculate_prescaler<instance>(cfg.pwm.frequency,
+                                             tim::counter_mode::up);
     }
 
     timebase_freq_ = instance::template clock_frequency<emb::units::hz_f32>()
@@ -193,7 +194,7 @@ public:
 
   void start_timer()
   {
-    acknowledge_update<instance>();
+    tim::acknowledge_update<instance>();
     nvic::clear_pending_irq(update_irqn_);
     nvic::enable_irq(update_irqn_);
     if (bk_pin_) {
@@ -206,7 +207,7 @@ public:
     regs.CC1 = max_ccr_v(arr_v);
     regs.CC2 = max_ccr_v(arr_v);
 
-    enable_counter<instance>();
+    tim::enable_counter<instance>();
   }
 
   bool outputs_enabled() const
@@ -239,10 +240,10 @@ public:
   {
     // Do not let the ISR acknowledge a break between the check and MOEN.
     nvic::irq_guard guard;
-    if (!break_input_asserted() && !break_flag<instance>()) {
+    if (!break_input_asserted() && !tim::break_flag<instance>()) {
       emb::mmio::read(regs.BDT).set(TMR_BDT_MOEN).write();
       // Interrupt masking does not prevent the timer from latching a pulse.
-      if (!break_flag<instance>()) return true;
+      if (!tim::break_flag<instance>()) return true;
     }
     disable_outputs();
     return false;
@@ -278,4 +279,4 @@ private:
   }
 };
 
-} // namespace apm32::f4::tim::pwm
+} // namespace apm32::f4::pwm

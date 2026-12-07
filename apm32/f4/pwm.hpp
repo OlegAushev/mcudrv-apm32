@@ -1,17 +1,17 @@
 #pragma once
 
-#include <apm32/f4/tim.hpp>
-
 #include <apm32/f4/core.hpp>
 #include <apm32/f4/gpio/alternate_pin.hpp>
+#include <apm32/f4/tim.hpp>
 
 #include <emb/chrono.hpp>
 #include <emb/panic.hpp>
 #include <emb/units.hpp>
 
 #include <cstdint>
+#include <optional>
 
-namespace apm32::f4::tim::pwm {
+namespace apm32::f4::pwm {
 
 struct output_pin_config {
   gpio::port port;
@@ -69,7 +69,7 @@ make_break_input_gpio_config(break_pin_config const& bk_pin,
 constexpr std::uint8_t
 get_deadtime_setup(emb::units::hz_f32 clk_freq,
                    emb::chrono::nanoseconds_i32 const& deadtime,
-                   clock_division clkdiv)
+                   tim::clock_division clkdiv)
 {
   if (deadtime.count() < 0) emb::panic();
 
@@ -86,12 +86,12 @@ get_deadtime_setup(emb::units::hz_f32 clk_freq,
   return std::uint8_t(((ticks + 15u) / 16u - 32u) | 0xE0u);
 }
 
-void configure_bdt(registers& regs,
+void configure_bdt(tim::registers& regs,
                    emb::units::hz_f32 clk_freq,
                    emb::chrono::nanoseconds_i32 const& deadtime,
-                   clock_division clkdiv,
+                   tim::clock_division clkdiv,
                    std::optional<break_pin_config> const& bk_pin);
 
 } // namespace detail
 
-} // namespace apm32::f4::tim::pwm
+} // namespace apm32::f4::pwm

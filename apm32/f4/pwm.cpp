@@ -1,4 +1,4 @@
-#include <apm32/f4/tim/pwm.hpp>
+#include <apm32/f4/pwm.hpp>
 
 #include <apm32/f4/core.hpp>
 
@@ -6,12 +6,12 @@
 
 #include <cstdint>
 
-namespace apm32::f4::tim::pwm {
+namespace apm32::f4::pwm {
 
-void detail::configure_bdt(registers& regs,
+void detail::configure_bdt(tim::registers& regs,
                            emb::units::hz_f32 clk_freq,
                            emb::chrono::nanoseconds_i32 const& deadtime,
-                           clock_division clkdiv,
+                           tim::clock_division clkdiv,
                            std::optional<break_pin_config> const& bk_pin)
 {
   using emb::mmio::unchecked;
@@ -33,4 +33,4 @@ void detail::configure_bdt(registers& regs,
   emb::mmio::read(regs.BDT).modify(update).write();
 }
 
-} // namespace apm32::f4::tim::pwm
+} // namespace apm32::f4::pwm

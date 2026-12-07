@@ -1,11 +1,11 @@
 #pragma once
 
-#include <apm32/f4/tim.hpp>
-#include <apm32/f4/tim/channels.hpp>
-#include <apm32/f4/tim/pwm.hpp>
+#include <apm32/f4/pwm.hpp>
 
 #include <apm32/f4/gpio/alternate_pin.hpp>
 #include <apm32/f4/nvic.hpp>
+#include <apm32/f4/tim.hpp>
+#include <apm32/f4/tim/channels.hpp>
 
 #include <emb/chrono.hpp>
 #include <emb/math.hpp>
@@ -20,16 +20,16 @@
 #include <optional>
 #include <utility>
 
-namespace apm32::f4::tim::pwm {
+namespace apm32::f4::pwm {
 
 struct half_bridge_pwm_config {
   emb::units::hz_f32 frequency;
   emb::chrono::nanoseconds_i32 deadtime;
-  clock_division clkdiv;
+  tim::clock_division clkdiv;
   std::optional<std::uint16_t> prescaler;
   nvic::irq_priority update_irq_priority;
   nvic::irq_priority break_irq_priority;
-  std::optional<trigger_output> trgo;
+  std::optional<tim::trigger_output> trgo;
 };
 
 template<std::size_t LegCount = 1>
@@ -41,17 +41,17 @@ struct half_bridge_config {
 
 namespace detail {
 
-void configure_half_bridge_timebase(registers& regs,
+void configure_half_bridge_timebase(tim::registers& regs,
                                     emb::units::hz_f32 clk_freq,
                                     half_bridge_pwm_config const& conf);
 
-template<advanced_timer Tim, timer_channel Ch>
-  requires(!std::same_as<Ch, channel4>)
+template<tim::advanced_timer Tim, tim::timer_channel Ch>
+  requires(!std::same_as<Ch, tim::channel4>)
 void configure_half_bridge_channel()
 {
   emb::mmio::read(Tim::regs.*Ch::ccm_reg)
       .set(Ch::ccm_oc_preload_enable)
-      .modify({Ch::ccm_oc_mode_mask, oc_mode::pwm1})
+      .modify({Ch::ccm_oc_mode_mask, tim::oc_mode::pwm1})
       .write();
 
   emb::mmio::read(Tim::regs.CCEN)
@@ -68,14 +68,14 @@ void configure_half_bridge_channel()
 
 } // namespace detail
 
-template<advanced_timer Tim, std::size_t LegCount = 1>
+template<tim::advanced_timer Tim, std::size_t LegCount = 1>
 class half_bridge {
 public:
   using instance = Tim;
   using counter_type = Tim::counter_type;
   using dutycycle_type = std::array<emb::unsigned_pu_f32, LegCount>;
 private:
-  static inline registers& regs = instance::regs;
+  static inline tim::registers& regs = instance::regs;
 
   static constexpr nvic::irq_number const update_irqn_ = instance::update_irqn;
 
@@ -105,8 +105,9 @@ public:
 
     // use prescaler from config or calculate it from required pwm frequency
     if (!conf.pwm.prescaler.has_value()) {
-      conf.pwm.prescaler = calculate_prescaler<instance>(conf.pwm.frequency,
-                                                         counter_mode::updown);
+      conf.pwm.prescaler =
+          tim::calculate_prescaler<instance>(conf.pwm.frequency,
+                                             tim::counter_mode::updown);
     }
 
     timebase_freq_ = instance::template clock_frequency<emb::units::hz_f32>()
@@ -194,14 +195,14 @@ public:
 
   void start_timer()
   {
-    acknowledge_update<instance>();
+    tim::acknowledge_update<instance>();
     nvic::clear_pending_irq(update_irqn_);
     nvic::enable_irq(update_irqn_);
     if (bk_pin_) {
       // Leave any break latched before startup for the handler.
       nvic::enable_irq(break_irqn_);
     }
-    enable_counter<instance>();
+    tim::enable_counter<instance>();
   }
 
   bool outputs_enabled() const
@@ -234,10 +235,10 @@ public:
   {
     // Do not let the ISR acknowledge a break between the check and MOEN.
     nvic::irq_guard guard;
-    if (!break_input_asserted() && !break_flag<instance>()) {
+    if (!break_input_asserted() && !tim::break_flag<instance>()) {
       emb::mmio::read(regs.BDT).set(TMR_BDT_MOEN).write();
       // Interrupt masking does not prevent the timer from latching a pulse.
-      if (!break_flag<instance>()) return true;
+      if (!tim::break_flag<instance>()) return true;
     }
     disable_outputs();
     return false;
@@ -248,10 +249,11 @@ public:
     emb::mmio::read(regs.BDT).clear(TMR_BDT_MOEN).write();
   }
 
-  count_direction timer_count_direction() const
+  tim::count_direction timer_count_direction() const
   {
-    return emb::mmio::test(regs.CTRL1, TMR_CTRL1_CNTDIR) ? count_direction::down
-                                                         : count_direction::up;
+    return emb::mmio::test(regs.CTRL1, TMR_CTRL1_CNTDIR)
+             ? tim::count_direction::down
+             : tim::count_direction::up;
   }
 
   dutycycle_type dutycycle() const
@@ -285,4 +287,4 @@ using three_phase_bridge_config = half_bridge_config<3>;
 template<typename Tim>
 using three_phase_bridge = half_bridge<Tim, 3>;
 
-} // namespace apm32::f4::tim::pwm
+} // namespace apm32::f4::pwm

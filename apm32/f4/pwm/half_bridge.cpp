@@ -1,4 +1,4 @@
-#include <apm32/f4/tim/half_bridge.hpp>
+#include <apm32/f4/pwm/half_bridge.hpp>
 
 #include <apm32/f4/core.hpp>
 
@@ -7,9 +7,9 @@
 
 #include <cstdint>
 
-namespace apm32::f4::tim::pwm {
+namespace apm32::f4::pwm {
 
-void detail::configure_half_bridge_timebase(registers& regs,
+void detail::configure_half_bridge_timebase(tim::registers& regs,
                                             emb::units::hz_f32 clk_freq,
                                             half_bridge_pwm_config const& conf)
 {
@@ -34,4 +34,4 @@ void detail::configure_half_bridge_timebase(registers& regs,
   emb::mmio::read(regs.CTRL1).set(TMR_CTRL1_ARPEN).write();
 }
 
-} // namespace apm32::f4::tim::pwm
+} // namespace apm32::f4::pwm

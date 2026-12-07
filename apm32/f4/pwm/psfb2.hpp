@@ -1,11 +1,11 @@
 #pragma once
 
-#include <apm32/f4/tim.hpp>
-#include <apm32/f4/tim/channels.hpp>
-#include <apm32/f4/tim/pwm.hpp>
+#include <apm32/f4/pwm.hpp>
 
 #include <apm32/f4/gpio/alternate_pin.hpp>
 #include <apm32/f4/nvic.hpp>
+#include <apm32/f4/tim.hpp>
+#include <apm32/f4/tim/channels.hpp>
 
 #include <emb/chrono.hpp>
 #include <emb/math.hpp>
@@ -24,7 +24,7 @@
 #include <ranges>
 #include <utility>
 
-namespace apm32::f4::tim::pwm {
+namespace apm32::f4::pwm {
 
 enum class psfb2_leading_leg : uint32_t {
   a,
@@ -47,9 +47,9 @@ struct psfb2_config {
 
 class psfb2 {
 public:
-  using master = tim1;
-  using slave = tim8;
-  using counter_type = tim1::counter_type;
+  using master = tim::tim1;
+  using slave = tim::tim8;
+  using counter_type = master::counter_type;
 private:
   static constexpr nvic::irq_number update_irqn_ = master::update_irqn;
   static constexpr nvic::irq_number master_break_irqn_ = master::break_irqn;
@@ -79,8 +79,8 @@ public:
 
     // use prescaler from config or calculate it from required pwm frequency
     if (!cfg.prescaler.has_value()) {
-      cfg.prescaler =
-          calculate_prescaler<master>(cfg.frequency, counter_mode::up);
+      cfg.prescaler = tim::calculate_prescaler<master>(cfg.frequency,
+                                                       tim::counter_mode::up);
     }
 
     auto const counter_freq = master::clock_frequency<emb::units::hz_f32>()
@@ -189,27 +189,27 @@ public:
         phase.value() * static_cast<float>(period_ticks) + 0.5f);
 
     emb::mmio::read(master::regs.CCEN)
-        .clear(channel4::ccen_output_enable)
+        .clear(tim::channel4::ccen_output_enable)
         .write();
     emb::mmio::read(master::regs.CCM2)
-        .clear(TMR_CCM2_CC4SEL | channel4::ccm_oc_preload_enable)
-        .modify({channel4::ccm_oc_mode_mask, oc_mode::pwm2})
+        .clear(TMR_CCM2_CC4SEL | tim::channel4::ccm_oc_preload_enable)
+        .modify({tim::channel4::ccm_oc_mode_mask, tim::oc_mode::pwm2})
         .write();
     // PWM2 needs both a low and a high tick to produce a rising edge.
     master::regs.CC4 = std::clamp<std::uint32_t>(tick, 1u, period_ticks - 1u);
     emb::mmio::read(master::regs.CTRL2)
-        .clear(channel4::ctrl2_output_idle_state)
+        .clear(tim::channel4::ctrl2_output_idle_state)
         .write();
     emb::mmio::read(master::regs.CCEN)
-        .clear(channel4::ccen_output_polarity)
-        .set(channel4::ccen_output_enable)
+        .clear(tim::channel4::ccen_output_polarity)
+        .set(tim::channel4::ccen_output_enable)
         .write();
   }
 
   void start_timer()
   {
-    acknowledge_update<master>();
-    acknowledge_update<slave>();
+    tim::acknowledge_update<master>();
+    tim::acknowledge_update<slave>();
     nvic::clear_pending_irq(update_irqn_);
     nvic::enable_irq(update_irqn_);
 
@@ -219,8 +219,8 @@ public:
 
     set_overlap(emb::unsigned_pu_f32{0});
 
-    enable_counter<slave>();
-    enable_counter<master>();
+    tim::enable_counter<slave>();
+    tim::enable_counter<master>();
   }
 
   bool any_leg_enabled() const
@@ -268,7 +268,7 @@ public:
     nvic::irq_guard guard;
 
     auto const break_latched = [] {
-      return break_flag<master>() || break_flag<slave>();
+      return tim::break_flag<master>() || tim::break_flag<slave>();
     };
 
     if (!break_input_asserted() && !break_latched()) {
@@ -305,23 +305,23 @@ private:
   static void configure_channels(psfb2_leading_leg leading_leg,
                                  uint32_t half_period_ticks)
   {
-    emb::mmio::read(master::regs.*channel1::ccm_reg)
-        .set(channel1::ccm_oc_preload_enable)
-        .modify({channel1::ccm_oc_mode_mask, oc_mode::frozen})
+    emb::mmio::read(master::regs.*tim::channel1::ccm_reg)
+        .set(tim::channel1::ccm_oc_preload_enable)
+        .modify({tim::channel1::ccm_oc_mode_mask, tim::oc_mode::frozen})
         .write();
 
     bool const leading_a = leading_leg == psfb2_leading_leg::a;
 
-    master::regs.*channel1::cc_reg = leading_a ? 0 : half_period_ticks;
+    master::regs.*tim::channel1::cc_reg = leading_a ? 0 : half_period_ticks;
 
-    configure_output_channel<master, channel2>(oc_mode::pwm1,
-                                               half_period_ticks);
-    configure_output_channel<slave, channel1>(leading_a ? oc_mode::pwm1
-                                                        : oc_mode::pwm2,
-                                              half_period_ticks);
+    configure_output_channel<master, tim::channel2>(tim::oc_mode::pwm1,
+                                                    half_period_ticks);
+    configure_output_channel<slave, tim::channel1>(
+        leading_a ? tim::oc_mode::pwm1 : tim::oc_mode::pwm2,
+        half_period_ticks);
 
     emb::mmio::read(master::regs.CTRL2)
-        .modify({TMR_CTRL2_MMSEL, trigger_output::compare_pulse})
+        .modify({TMR_CTRL2_MMSEL, tim::trigger_output::compare_pulse})
         .write();
 
     emb::mmio::read(slave::regs.SMCTRL)
@@ -330,8 +330,9 @@ private:
         .write();
   }
 
-  template<advanced_timer Tim, timer_channel Ch>
-  static void configure_output_channel(oc_mode mode, uint32_t half_period_ticks)
+  template<tim::advanced_timer Tim, tim::timer_channel Ch>
+  static void configure_output_channel(tim::oc_mode mode,
+                                       uint32_t half_period_ticks)
   {
     emb::mmio::read(Tim::regs.*Ch::ccm_reg)
         .set(Ch::ccm_oc_preload_enable)
@@ -351,4 +352,4 @@ private:
   }
 };
 
-} // namespace apm32::f4::tim::pwm
+} // namespace apm32::f4::pwm
