@@ -16,7 +16,6 @@
 #include <algorithm>
 #include <cassert>
 #include <chrono>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -39,11 +38,11 @@ struct psfb2_config {
   tim::clock_division clock_division;
   std::optional<std::uint16_t> prescaler;
   std::array<leg_config, 2> legs; // TIM1 CH2/CH2N, then TIM8 CH1/CH1N
-  std::array<std::optional<break_pin_config>, 2> bk_pins;
+  std::array<std::optional<break_pin_config>, 2> break_inputs;
   nvic::irq_priority update_irq_priority;
   nvic::irq_priority break_irq_priority;
   // Phase of the TIM1_CC4 rising edge in master periods (0 to 1).
-  std::optional<float> trigger_phase{};
+  std::optional<emb::unsigned_pu_f32> trigger_phase{};
 };
 
 class psfb2 {
@@ -119,14 +118,14 @@ public:
     emb::mmio::read(master::regs.CTRL1).set(TMR_CTRL1_ARPEN).write();
     emb::mmio::read(slave::regs.CTRL1).set(TMR_CTRL1_ARPEN).write();
 
-    if (cfg.bk_pins[0].has_value()) {
+    if (cfg.break_inputs[0].has_value()) {
       master_bkin_.emplace(
-          detail::make_break_input_gpio_config(*cfg.bk_pins[0],
+          detail::make_break_input_gpio_config(*cfg.break_inputs[0],
                                                master::gpio_altfunc));
     }
-    if (cfg.bk_pins[1].has_value()) {
+    if (cfg.break_inputs[1].has_value()) {
       slave_bkin_.emplace(
-          detail::make_break_input_gpio_config(*cfg.bk_pins[1],
+          detail::make_break_input_gpio_config(*cfg.break_inputs[1],
                                                slave::gpio_altfunc));
     }
 
@@ -134,19 +133,16 @@ public:
                           master::clock_frequency<emb::units::hz_f32>(),
                           cfg.deadtime,
                           cfg.clock_division,
-                          cfg.bk_pins[0]);
+                          cfg.break_inputs[0]);
 
     detail::configure_bdt(slave::regs,
                           slave::clock_frequency<emb::units::hz_f32>(),
                           cfg.deadtime,
                           cfg.clock_division,
-                          cfg.bk_pins[1]);
+                          cfg.break_inputs[1]);
 
     configure_channels(cfg.leading_leg, half_period_ticks_);
-    if (cfg.trigger_phase.has_value()) {
-      if (std::isnan(*cfg.trigger_phase)) emb::panic();
-      configure_adc_trigger(emb::unsigned_pu_f32{*cfg.trigger_phase});
-    }
+    if (cfg.trigger_phase) configure_adc_trigger(*cfg.trigger_phase);
     master::regs.CEG = TMR_CEG_UEG;
     slave::regs.CEG = TMR_CEG_UEG;
 
