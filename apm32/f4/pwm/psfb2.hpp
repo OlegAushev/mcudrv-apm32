@@ -148,24 +148,21 @@ public:
 
   void set_overlap(emb::unsigned_pu_f32 overlap)
   {
-    master::regs.CC1 = phase_compare(overlap);
+    auto const shift = static_cast<std::uint32_t>(
+        overlap.value() * float(half_period_ticks_) + 0.5f);
+
+    master::regs.CC1 = leading_leg_ == psfb2_leading_leg::a
+                         ? shift
+                         : half_period_ticks_ - shift;
     overlap_ = overlap;
   }
 private:
-  bool period_ready() const;
+  bool period_source_ready() const;
 
   void configure_period_source(std::uint32_t period_ticks,
                                emb::unsigned_pu_f32 tolerance);
 
   void configure_slave_mode_selection();
-
-  std::uint32_t phase_compare(emb::unsigned_pu_f32 overlap) const
-  {
-    auto const shift = static_cast<std::uint32_t>(
-        overlap.value() * float(half_period_ticks_) + 0.5f);
-    return leading_leg_ == psfb2_leading_leg::a ? shift
-                                                : half_period_ticks_ - shift;
-  }
 
   static void configure_channels(psfb2_leading_leg leading_leg,
                                  std::uint32_t half_period_ticks);

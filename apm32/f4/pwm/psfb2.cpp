@@ -114,6 +114,7 @@ psfb2::psfb2(psfb2_config cfg)
                         cfg.break_inputs[1]);
 
   configure_channels(cfg.leading_leg, half_period_ticks_);
+  set_overlap(emb::unsigned_pu_f32{0});
   if (cfg.adc_trigger_phase) configure_adc_trigger(*cfg.adc_trigger_phase);
   master::regs.CEG = TMR_CEG_UEG;
   slave::regs.CEG = TMR_CEG_UEG;
@@ -207,8 +208,6 @@ void psfb2::configure_channels(psfb2_leading_leg leading_leg,
 
   bool const leading_a = leading_leg == psfb2_leading_leg::a;
 
-  master::regs.*tim::channel1::cc_reg = leading_a ? 0 : half_period_ticks;
-
   configure_output_channel<master, tim::channel2>(tim::oc_mode::pwm1,
                                                   half_period_ticks);
   configure_output_channel<slave, tim::channel1>(leading_a ? tim::oc_mode::pwm1
@@ -291,7 +290,7 @@ bool psfb2::break_input_asserted() const
   return master_asserted || slave_asserted;
 }
 
-bool psfb2::period_ready() const
+bool psfb2::period_source_ready() const
 {
   if (!external_period_) return true;
   return emb::mmio::test(master::regs.DIEN, TMR_DIEN_CC3IEN)
@@ -309,11 +308,11 @@ bool psfb2::try_enable_outputs()
     return tim::break_flag<master>() || tim::break_flag<slave>();
   };
 
-  if (period_ready() && !break_input_asserted() && !break_latched()) {
+  if (period_source_ready() && !break_input_asserted() && !break_latched()) {
     emb::mmio::read(master::regs.BDT).set(TMR_BDT_MOEN).write();
     emb::mmio::read(slave::regs.BDT).set(TMR_BDT_MOEN).write();
     // Interrupt masking does not prevent the timer from latching a pulse.
-    if (!break_latched() && period_ready()) return true;
+    if (!break_latched() && period_source_ready()) return true;
   }
 
   disable_outputs();
