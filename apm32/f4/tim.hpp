@@ -317,6 +317,19 @@ enum class oc_mode : std::uint32_t {
 };
 // clang-format on
 
+// clang-format off
+enum class slave_mode : std::uint32_t {
+  disabled         = 0b000u,
+  encoder_1        = 0b001u,
+  encoder_2        = 0b010u,
+  encoder_3        = 0b011u,
+  reset            = 0b100u,
+  gated            = 0b101u,
+  trigger          = 0b110u,
+  external_clock_1 = 0b111u,
+};
+// clang-format on
+
 template<timer_instance Tim>
 void enable_counter()
 {
