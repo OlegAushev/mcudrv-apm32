@@ -2,7 +2,7 @@
 
 #include <apm32/device.hpp>
 
-#include <emb/gpio.hpp>
+#include <emb/signal/digital.hpp>
 
 #include <array>
 #include <cstddef>
@@ -99,7 +99,7 @@ struct input_pin_config {
   apm32::f4::gpio::port port;
   apm32::f4::gpio::pin pin;
   apm32::f4::gpio::pull pull;
-  emb::gpio::polarity polarity;
+  emb::signal::polarity polarity;
 };
 
 struct output_pin_config {
@@ -108,7 +108,7 @@ struct output_pin_config {
   apm32::f4::gpio::pull pull;
   apm32::f4::gpio::output_type output_type;
   apm32::f4::gpio::speed speed;
-  emb::gpio::polarity polarity;
+  emb::signal::polarity polarity;
 };
 
 struct alternate_pin_config {

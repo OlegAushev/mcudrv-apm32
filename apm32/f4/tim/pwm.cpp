@@ -3,6 +3,7 @@
 #include <apm32/f4/core.hpp>
 
 #include <emb/mmio.hpp>
+#include <emb/signal/digital.hpp>
 
 #include <cstdint>
 
@@ -18,7 +19,7 @@ void detail::configure_bdt(registers& reg,
 
   bool const break_enabled = bk_pin.has_value();
   bool const break_active_high =
-      break_enabled && bk_pin->polarity != emb::gpio::polarity::active_low;
+      break_enabled && bk_pin->polarity != emb::signal::polarity::active_low;
   auto const deadtime_setup = get_deadtime_setup(clk_freq, deadtime, clkdiv);
 
   emb::mmio::register_update<std::uint32_t> const update{

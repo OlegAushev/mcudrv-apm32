@@ -7,6 +7,7 @@
 
 #include <emb/chrono.hpp>
 #include <emb/panic.hpp>
+#include <emb/signal/digital.hpp>
 #include <emb/units.hpp>
 
 #include <cstdint>
@@ -22,7 +23,7 @@ struct break_pin_config {
   gpio::port port;
   gpio::pin pin;
   gpio::pull pull;
-  emb::gpio::polarity polarity;
+  emb::signal::polarity polarity;
 };
 
 namespace detail {

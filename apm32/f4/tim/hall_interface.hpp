@@ -8,6 +8,7 @@
 
 #include <emb/mmio.hpp>
 #include <emb/panic.hpp>
+#include <emb/signal/digital.hpp>
 
 #include <cstdint>
 #include <limits>
@@ -138,7 +139,7 @@ public:
     return float(reg.CNT) * counter_period_;
   }
 
-  std::array<emb::gpio::level, 3> input_levels() const
+  std::array<emb::signal::level, 3> input_levels() const
   {
     return {pins_[0]->read_level(),
             pins_[1]->read_level(),

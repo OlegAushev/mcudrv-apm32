@@ -10,6 +10,7 @@
 #include <emb/expected.hpp>
 #include <emb/mmio.hpp>
 #include <emb/panic.hpp>
+#include <emb/signal/digital.hpp>
 #include <emb/spi/device.hpp>
 
 #include <array>
@@ -109,13 +110,13 @@ public:
                                    .altfunc = instance::gpio_altfunc});
 
     for (auto i = 0uz; i < ss_pins_.size(); ++i) {
-      ss_pins_[i].emplace(
-          gpio::output_pin_config{.port = config.ss_pins[i].port,
-                                  .pin = config.ss_pins[i].pin,
-                                  .pull = gpio::pull::none,
-                                  .output_type = gpio::output_type::pushpull,
-                                  .speed = pin_speed(config.clk_frequency),
-                                  .polarity = emb::gpio::polarity::active_low});
+      ss_pins_[i].emplace(gpio::output_pin_config{
+          .port = config.ss_pins[i].port,
+          .pin = config.ss_pins[i].pin,
+          .pull = gpio::pull::none,
+          .output_type = gpio::output_type::pushpull,
+          .speed = pin_speed(config.clk_frequency),
+          .polarity = emb::signal::polarity::active_low});
       ss_pins_[i]->reset();
     }
 
