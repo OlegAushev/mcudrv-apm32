@@ -5,7 +5,7 @@
 #include <apm32/f4/gpio.hpp>
 #include <apm32/f4/gpio/pin_base.hpp>
 
-#include <emb/gpio.hpp>
+#include <emb/signal/digital.hpp>
 
 namespace apm32::f4::gpio {
 
@@ -21,12 +21,12 @@ public:
   alternate_pin(alternate_pin&& other) = delete;
   alternate_pin& operator=(alternate_pin&& other) = delete;
 
-  emb::gpio::level read_level() const
+  emb::signal::level read_level() const
   {
     if ((regs_->IDATA & pin_) != 0) {
-      return emb::gpio::level::high;
+      return emb::signal::level::high;
     }
-    return emb::gpio::level::low;
+    return emb::signal::level::low;
   }
 };
 

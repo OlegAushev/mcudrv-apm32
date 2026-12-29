@@ -4,6 +4,7 @@
 #include <apm32/f4/gpio/output_pin.hpp>
 
 #include <emb/mmio.hpp>
+#include <emb/signal/digital.hpp>
 
 #include <array>
 #include <cstdint>
@@ -48,13 +49,13 @@ public:
 
   static void configure(probe_channel ch, gpio::port prt, gpio::pin pn)
   {
-    pins_[std::to_underlying(ch)].emplace(
-        gpio::output_pin_config{.port = prt,
-                                .pin = pn,
-                                .pull = gpio::pull::none,
-                                .output_type = gpio::output_type::pushpull,
-                                .speed = gpio::speed::very_high,
-                                .polarity = emb::gpio::polarity::active_high});
+    pins_[std::to_underlying(ch)].emplace(gpio::output_pin_config{
+        .port = prt,
+        .pin = pn,
+        .pull = gpio::pull::none,
+        .output_type = gpio::output_type::pushpull,
+        .speed = gpio::speed::very_high,
+        .polarity = emb::signal::polarity::active_high});
   }
 
   probe(probe_channel ch, probe_mode mode)
@@ -68,7 +69,7 @@ public:
     }
 
     if (mode_ == probe_mode::level) {
-      pin_->set_level(emb::gpio::level::high);
+      pin_->set_level(emb::signal::level::high);
       start_ = stamp();
     }
     else {
@@ -84,7 +85,7 @@ public:
 
     if (mode_ == probe_mode::level) {
       wait_min_pulse(start_);
-      pin_->set_level(emb::gpio::level::low);
+      pin_->set_level(emb::signal::level::low);
     }
     else {
       pulse();
@@ -109,7 +110,7 @@ public:
     pulse();
   }
 
-  static std::optional<emb::gpio::level> read(probe_channel ch)
+  static std::optional<emb::signal::level> read(probe_channel ch)
   {
     auto const pin = pins_[std::to_underlying(ch)].has_value()
                        ? &pins_[std::to_underlying(ch)].value()
